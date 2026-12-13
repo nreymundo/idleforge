@@ -34,6 +34,10 @@ curl -fsS http://127.0.0.1:8080/v1/models
 
 Open HEISS at http://127.0.0.1:7803 or the router at http://127.0.0.1:8080. A model listing confirms routing, not that weights are installed or fit in VRAM. Check `./idleforge logs manager llama-swap` if a request stalls.
 
+Open WebUI runs alongside HEISS at http://127.0.0.1:3000 in single-user mode without a login. Chat and microphone transcription use llama-swap on demand. The slim image skips local embedding models and uses full context instead of vector retrieval. Run `./idleforge setup` before upgrading an existing installation to create writable data and cache directories.
+
+Set `SEARXNG_QUERY_URL` in the private root `.env` to the cluster HTTPS endpoint ending in `/search` (JSON results required), then run `./idleforge start`. Leaving it blank disables web search. Environment settings take precedence over saved admin configuration. Keep rendered Compose output and search logs private.
+
 ## Configuration
 
 Setup creates directories and a private `.env` from [.env.example](.env.example) without replacing existing settings. Keep local overrides under `local/`.
@@ -42,6 +46,7 @@ Setup creates directories and a private `.env` from [.env.example](.env.example)
 - To customize model paths and context limits, copy `services/llm/basalt/*.json` to `local/basalt/` and set `BASALT_CONFIG_DIR=local/basalt`. Retain the supplied aliases and filenames. Set `ROUTER_CONFIG=./local/router.yaml` for a private copy of [the routing table](services/inference/config.yaml).
 - For a dedicated model disk, mount it at `models/` and set `REQUIRE_MODEL_MOUNT=1` before downloads. Ordinary directories use `0`.
 - For LAN access configure wildcard DNS, `AI_DOMAIN`, site labels, `LAN_BIND` and the trusted `LAN_NETWORKS`. Copy `services/common/caddy/.env.example` to its sibling `.env`, set a zone-scoped Cloudflare DNS token, restrict permissions to the service account and enable `COMPOSE_PROFILES=lan`. See [network risks](SECURITY.md).
+- Anyone who can reach Open WebUI has administrator access and shares the same chat history. Only allow trusted clients. With the LAN profile, `./idleforge start` sets `WEBUI_URL` to `https://<CHAT_SITE>.<AI_DOMAIN>` (default label `chat`).
 - Dictation requires a desktop PulseAudio socket and a private `ai-dictation` runtime directory. Link the supplied [user unit](services/audio/dictation/ai-dictation.service) from the checkout with `systemctl --user link "$PWD/services/audio/dictation/ai-dictation.service"`, then `systemctl --user start ai-dictation`. Stop that unit before maintenance. Do not copy the unit away from the checkout.
 
 ## Models

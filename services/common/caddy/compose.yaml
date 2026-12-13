@@ -12,6 +12,7 @@ services:
       LAN_NETWORKS: "${LAN_NETWORKS:-127.0.0.1/32}"
       DNS_RESOLVERS: "${DNS_RESOLVERS:-1.1.1.1 1.0.0.1}"
       HEISS_SITE: "${HEISS_SITE:-heiss}"
+      CHAT_SITE: "${CHAT_SITE:-chat}"
       COMFY_SITE: "${COMFY_SITE:-comfy}"
       AUDIO_SITE: "${AUDIO_SITE:-audio}"
       SWAP_SITE: "${SWAP_SITE:-swap}"

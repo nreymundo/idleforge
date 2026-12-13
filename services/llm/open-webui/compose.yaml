@@ -1,0 +1,38 @@
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.14.0-slim
+    restart: unless-stopped
+    network_mode: host
+    user: "${PUID:-1000}:${PGID:-1000}"
+    cap_drop: [ALL]
+    environment:
+      HOST: 127.0.0.1
+      WEBUI_AUTH: 'false'
+      PORT: '3000'
+      WEBUI_URL: "${WEBUI_URL:-http://127.0.0.1:3000}"
+      HOME: /app/backend/data
+      WEBUI_SECRET_KEY_FILE: /app/backend/data/.webui_secret_key
+      ENABLE_PERSISTENT_CONFIG: 'false'
+      ENABLE_VERSION_UPDATE_CHECK: 'false'
+      ENABLE_OLLAMA_API: 'false'
+      OPENAI_API_BASE_URL: http://127.0.0.1:8080/v1
+      OPENAI_API_KEY: ''
+      DEFAULT_MODELS: qwen4
+      AUDIO_STT_ENGINE: openai
+      AUDIO_STT_OPENAI_API_BASE_URL: http://127.0.0.1:8080/v1
+      AUDIO_STT_OPENAI_API_KEY: ''
+      AUDIO_STT_MODEL: whisper-turbo
+      # No local encoders, vector database or speculative chat requests.
+      EMBEDDING_MODEL: ''
+      BYPASS_EMBEDDING_AND_RETRIEVAL: 'true'
+      BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL: 'true'
+      ENABLE_TITLE_GENERATION: 'false'
+      ENABLE_TAGS_GENERATION: 'false'
+      ENABLE_FOLLOW_UP_GENERATION: 'false'
+      ENABLE_AUTOCOMPLETE_GENERATION: 'false'
+      ENABLE_WEB_SEARCH: "${SEARXNG_QUERY_URL:+true}"
+      WEB_SEARCH_ENGINE: searxng
+      SEARXNG_QUERY_URL: "${SEARXNG_QUERY_URL:-}"
+    volumes:
+      - ../../../data/open-webui:/app/backend/data
+      - ../../../cache/open-webui:/app/backend/data/cache

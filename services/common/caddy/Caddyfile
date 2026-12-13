@@ -25,6 +25,7 @@ http://127.0.0.1:17803 {
 	@blocked not remote_ip {$LAN_NETWORKS}
 	@crossSite header Sec-Fetch-Site cross-site
 	@heiss host {$HEISS_SITE}.{$AI_DOMAIN}
+	@chat host {$CHAT_SITE}.{$AI_DOMAIN}
 	@comfy host {$COMFY_SITE}.{$AI_DOMAIN}
 	@audio host {$AUDIO_SITE}.{$AI_DOMAIN}
 	@swap host {$SWAP_SITE}.{$AI_DOMAIN}
@@ -38,6 +39,7 @@ http://127.0.0.1:17803 {
 		respond @blocked 403
 		respond @crossSite 403
 		header X-Frame-Options DENY
+		reverse_proxy @chat 127.0.0.1:3000
 		# HEISS treats these allowlisted clients as local administrators.
 		reverse_proxy @heiss 127.0.0.1:7803 {
 			header_up -X-Forwarded-For

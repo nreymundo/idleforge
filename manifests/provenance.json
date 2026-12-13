@@ -2,6 +2,7 @@
   "schema_version": 1,
   "scope": "Application source and direct runtime references, the HEISS patch, and workflow publication decisions. This is not a dependency SBOM, a grant of rights, or a model-weight license inventory.",
   "applications": [
+    {"name": "Open WebUI", "reference": "v0.14.0-slim", "license": "Open WebUI License", "evidence": "https://github.com/open-webui/open-webui/blob/v0.14.0/LICENSE", "used_by": "services/llm/open-webui/compose.yaml"},
     {"name": "Go", "reference": "1.26-alpine", "license": "BSD-3-Clause", "evidence": "https://go.dev/LICENSE", "used_by": "services/inference/Dockerfile"},
     {"name": "Caddy", "reference": "v2.11.9", "license": "Apache-2.0", "evidence": "https://github.com/caddyserver/caddy/blob/v2.11.9/LICENSE", "used_by": "services/common/caddy/Dockerfile"},
     {"name": "Caddy DNS Cloudflare", "reference": "v0.2.4", "license": "Apache-2.0", "evidence": "https://github.com/caddy-dns/cloudflare/blob/v0.2.4/LICENSE", "used_by": "services/common/caddy/Dockerfile"},

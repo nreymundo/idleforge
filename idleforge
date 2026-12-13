@@ -16,6 +16,7 @@ BACKENDS = {'comfyui': 'visual/comfyui', 'basalt': 'llm/basalt'}
 DIRS = '''models/audio/tts/Kokoro models/audio/stt models/audio/diarization models/audio/music
 models/audio/effects models/visual models/llm/basalt data/audio/voices data/comfyui/default/workflows
 workflows/comfyui data/heiss data/caddy/config data/caddy/data cache/comfyui/temp cache/heiss
+data/open-webui cache/open-webui
 inputs/images inputs/audio inputs/video inputs/documents outputs/images outputs/audio outputs/video
 outputs/text projects datasets/raw datasets/processed local tmp'''.split()
 
@@ -85,7 +86,7 @@ def doctor():
             check(' '.join(command[:2]), False)
     if 'lan' in setting('COMPOSE_PROFILES').split(','):
         check('private Caddy environment', Path('services/common/caddy/.env').is_file())
-    for port in (7803, 8080, 18190, 18188, 18081, 18082, 18189):
+    for port in (3000, 7803, 8080, 18190, 18188, 18081, 18082, 18189):
         with socket.socket() as sock:
             print(port, 'listening (check owner before starting)' if sock.connect_ex(('127.0.0.1', port)) == 0 else 'idle')
     inventory = json.loads(Path('manifests/models.json').read_text())['files']
@@ -185,11 +186,12 @@ def main():
         if not Path('.env').is_file():
             parser.error('Run ./idleforge setup first')
         enabled = setting('COMPOSE_PROFILES').split(',')
-        services = ['manager', 'llama-swap', 'heiss', 'transcription']
+        services = ['manager', 'llama-swap', 'heiss', 'open-webui', 'transcription']
         if 'lan' in enabled or '*' in enabled:
             if not Path('services/common/caddy/.env').is_file():
                 parser.error('Create services/common/caddy/.env before enabling LAN')
             services.append('caddy')
+            os.environ['WEBUI_URL'] = f"https://{setting('CHAT_SITE') or 'chat'}.{setting('AI_DOMAIN') or 'ai.example.com'}"
         if 'audio-tools' in enabled or '*' in enabled:
             services.append('dictation')
         run(*COMPOSE, 'up', '-d', '--wait', *(['--force-recreate'] if action == 'restart' else []), *services)
