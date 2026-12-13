@@ -1,0 +1,52 @@
+include:
+  - services/visual/heiss/compose.yaml
+  - services/audio/audiocpp/compose.yaml
+  - services/audio/restoration/compose.yaml
+  - services/audio/alignment/compose.yaml
+  - services/audio/dictation/compose.yaml
+  - services/common/media-tools/compose.yaml
+  - services/common/caddy/compose.yaml
+
+services:
+  manager:
+    build:
+      context: ./services/inference
+      target: manager
+    restart: unless-stopped
+    network_mode: none
+    pid: host
+    cap_drop: [ALL]
+    stop_grace_period: 45s
+    environment:
+      BACKEND_USER: ${PUID:-1000}:${PGID:-1000}
+      PAUSE_FOR_GAMES: ${PAUSE_FOR_GAMES:-1}
+      BASALT_CONFIG_DIR: ${BASALT_CONFIG_DIR:-services/llm/basalt}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./models:/weights:ro
+      - control:/control
+      - transport:/transport
+    healthcheck:
+      test: [CMD, test, -S, /control/lease]
+      interval: 2s
+  llama-swap:
+    build:
+      context: ./services/inference
+      target: router
+    restart: unless-stopped
+    network_mode: host
+    user: "${PUID:-1000}:${PGID:-1000}"
+    cap_drop: [ALL]
+    depends_on:
+      manager:
+        condition: service_healthy
+      transcription:
+        condition: service_started
+    stop_grace_period: 45s
+    volumes:
+      - control:/control:ro
+      - transport:/transport:ro
+      - ${ROUTER_CONFIG:-./services/inference/config.yaml}:/config.yaml:ro
+volumes:
+  control:
+  transport:

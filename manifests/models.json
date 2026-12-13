@@ -1,0 +1,360 @@
+{
+  "version": 1,
+  "scope": "Regular model files and adjacent license sidecars on the shared models mount; paths are relative to models/.",
+  "provenance": "Sizes are local stat results; SHA-256 values come from upstream LFS metadata or existing pinned download definitions, except the Breeze license sidecars, which were compared byte-for-byte. Upstream metadata is not proof of installed file integrity; use verify to check local contents. License labels are informational; review upstream terms before use.",
+  "files": [
+    {
+      "path": "audio/diarization/embedding.onnx",
+      "bytes": 28281165,
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+      "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
+      "license": null
+    },
+    {
+      "path": "audio/diarization/segmentation.onnx",
+      "bytes": 5992913,
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx",
+      "sha256": "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079",
+      "license": null
+    },
+    {
+      "path": "audio/effects/stable-audio-3-small-sfx-q8_0.gguf",
+      "bytes": 1683576512,
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/d10b30545a7488e023baf7e34833c26a431734d7/Stable-Audio-3-Small-SFX-GGUF/stable-audio-3-small-sfx-q8_0.gguf",
+      "sha256": "bfe435d2c5841868a7025433929ee250e51e491be369a279f341221539c71841",
+      "license": "Stability AI License and Gemma terms"
+    },
+    {
+      "path": "audio/music/ace-step-1.5-turbo-q8_0.gguf",
+      "bytes": 6185468096,
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/d10b30545a7488e023baf7e34833c26a431734d7/ACE-Step1.5-GGUF/turbo/ace-step-1.5-turbo-q8_0.gguf",
+      "sha256": "1f0015f81c10a1182531e6207c7aeaa060b8cad3470a2f88daa3cb74ed636e63",
+      "license": "MIT"
+    },
+    {
+      "path": "audio/stt/Parakeet/parakeet-tdt-0.6b-v3-q8_0.gguf",
+      "bytes": 915735472,
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/d10b30545a7488e023baf7e34833c26a431734d7/Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf",
+      "sha256": "50d4acd0c99b71cd16a8521c3ffc14aa95fc7363b85df8e7cb5dae0c6c5c1b06",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "audio/stt/Qwen3-ForcedAligner/qwen3-forced-aligner-0.6b-q8_0.gguf",
+      "bytes": 1142622368,
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/d10b30545a7488e023baf7e34833c26a431734d7/Qwen3-ForcedAligner-0.6B-GGUF/qwen3-forced-aligner-0.6b-q8_0.gguf",
+      "sha256": "d37d7be5f34ee71a495fe7f391267f1cab88e91b7b7b257df07061eecdea936e",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "audio/stt/Whisper/whisper-large-v3-turbo-q8_0.gguf",
+      "bytes": 934337536,
+      "source": "https://huggingface.co/openai/whisper-large-v3-turbo",
+      "backup": "Base model identified; exact GGUF build and checksum not established."
+    },
+    {
+      "path": "audio/tts/Breeze/LICENSE",
+      "bytes": 18718,
+      "sha256": "44c5d53ee309bc36b5ea3ec2144abc6f3996ce431dedbe262f302a85956bc94b",
+      "license": "BreezeBlue Research and Non-Commercial License",
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/d10b30545a7488e023baf7e34833c26a431734d7/Breeze-TTS-2-GGUF/LICENSE"
+    },
+    {
+      "path": "audio/tts/Breeze/NOTICE",
+      "bytes": 146,
+      "sha256": "c03e2ed6cde7844a6b4336f548b362a7bd28fa1d72b9d8f4ce886e9f0a72d8d5",
+      "license": "BreezeBlue Research and Non-Commercial License",
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/d10b30545a7488e023baf7e34833c26a431734d7/Breeze-TTS-2-GGUF/NOTICE"
+    },
+    {
+      "path": "audio/tts/Breeze/breeze-tts-2-q8_0.gguf",
+      "bytes": 5079670336,
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/d10b30545a7488e023baf7e34833c26a431734d7/Breeze-TTS-2-GGUF/breeze-tts-2-q8_0.gguf",
+      "sha256": "b17b89b1c21107c44e8d556ab0a856d7acd06bdd0c914e68e0e57f6e33f555a3",
+      "license": "BreezeBlue Research and Non-Commercial License"
+    },
+    {
+      "path": "audio/tts/FishAudio/fish-audio-s2-pro-q8_0.gguf",
+      "bytes": 6317915552,
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/d10b30545a7488e023baf7e34833c26a431734d7/Fish-Audio-S2-Pro-GGUF/fish-audio-s2-pro-q8_0.gguf",
+      "sha256": "4f051347079cfb61f9ef2996f67057229e486fefce31374721b5690940dfc34a",
+      "license": "Fish License"
+    },
+    {
+      "path": "audio/tts/IndexTTS/index-tts2_5-q8_0.gguf",
+      "bytes": 3502960096,
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/d10b30545a7488e023baf7e34833c26a431734d7/IndexTTS2.5-GGUF/index-tts2_5-q8_0.gguf",
+      "sha256": "d1ab7b5c3f5ecf2bcd285753be76c7290b0a54939a76b7c39e8f886f80cf6b5c",
+      "license": "bilibili Model License"
+    },
+    {
+      "path": "audio/tts/Kokoro/kokoro-82m-multilingual-q8_0.gguf",
+      "bytes": 932617696,
+      "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/d10b30545a7488e023baf7e34833c26a431734d7/Kokoro-82M-GGUF/kokoro-82m-multilingual-q8_0.gguf",
+      "sha256": "c6864b5b66e94c83b94c45ad71f6cd1a445f25db19cfc0e59de28c694424ab18",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "llm/basalt/Qwen/Qwen3.8-FN-UD-IQ4_XS.basalt",
+      "bytes": 97645345884,
+      "url": "https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt/resolve/04e6599c57eb043058f1514ce4491f0b730601f3/Qwen3.8-FN-UD-IQ4_XS.basalt",
+      "sha256": "e277c4326319f578b4095aecef2eb3c18efa58e01d7249af63570835ba8a9850",
+      "license": null
+    },
+    {
+      "path": "llm/basalt/Qwen/Qwen4-35B-A3B-NVFP4.basalt",
+      "bytes": 34384266513,
+      "url": "https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/resolve/fde27ca96fb02865c677d689a453ae23e826ddfb/Qwen4-35B-A3B-NVFP4.basalt",
+      "sha256": "09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "llm/basalt/glm53/glm53.basalt",
+      "bytes": 102089951662,
+      "source": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF",
+      "backup": "Exact Basalt build and conversion provenance not established; preserve separately from the GGUF shards."
+    },
+    {
+      "path": "llm/gguf/glm53/GLM-5.3-Flash-UD-IQ2_XXS-00001-of-00004.gguf",
+      "bytes": 9429984,
+      "url": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF/resolve/a38483c8cd5df544f53d70fb281afe97369d5ab6/UD-IQ2_XXS/GLM-5.3-Flash-UD-IQ2_XXS-00001-of-00004.gguf",
+      "sha256": "337870cefce5fb34b2aa3ade54a0fbf61676697f7f9a906670c20edde74561f4",
+      "license": "MIT"
+    },
+    {
+      "path": "llm/gguf/glm53/GLM-5.3-Flash-UD-IQ2_XXS-00002-of-00004.gguf",
+      "bytes": 49896298080,
+      "url": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF/resolve/a38483c8cd5df544f53d70fb281afe97369d5ab6/UD-IQ2_XXS/GLM-5.3-Flash-UD-IQ2_XXS-00002-of-00004.gguf",
+      "sha256": "d51a3d9ca05022d53e71753df75ee64ed5fd4e47655650ae023e9717b3ec158d",
+      "license": "MIT"
+    },
+    {
+      "path": "llm/gguf/glm53/GLM-5.3-Flash-UD-IQ2_XXS-00003-of-00004.gguf",
+      "bytes": 49248507840,
+      "url": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF/resolve/a38483c8cd5df544f53d70fb281afe97369d5ab6/UD-IQ2_XXS/GLM-5.3-Flash-UD-IQ2_XXS-00003-of-00004.gguf",
+      "sha256": "89180f13784dc1128586b98adf1ca876279881a20bc4f01747703ce352563372",
+      "license": "MIT"
+    },
+    {
+      "path": "llm/gguf/glm53/GLM-5.3-Flash-UD-IQ2_XXS-00004-of-00004.gguf",
+      "bytes": 2690716000,
+      "url": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF/resolve/a38483c8cd5df544f53d70fb281afe97369d5ab6/UD-IQ2_XXS/GLM-5.3-Flash-UD-IQ2_XXS-00004-of-00004.gguf",
+      "sha256": "9e0ef47daa1fdffce3cf2ac1594ce4634d176ad018be6e692729757f38d5fbf6",
+      "license": "MIT"
+    },
+    {
+      "path": "visual/checkpoints/Illustrious-XL-v0.1.safetensors",
+      "bytes": 6938040760,
+      "url": "https://huggingface.co/OnomaAIResearch/Illustrious-xl-early-release-v0/resolve/dca0dac303e6dc4b0c31d8001bc685b89b5d0204/Illustrious-XL-v0.1.safetensors",
+      "sha256": "3e15ba00387db678ab4a099f75771c4f5ac67fda9e7100a01d263eaf30145aa9",
+      "license": null
+    },
+    {
+      "path": "visual/checkpoints/Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors",
+      "bytes": 7105348188,
+      "url": "https://huggingface.co/RunDiffusion/Juggernaut-XL-v9/resolve/cf419233522daa0b9ea36c3aff98fa2cab1fb0fb/Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors",
+      "sha256": "c9e3e68f89b8e38689e1097d4be4573cf308de4e3fd044c64ca697bdb4aa8bca",
+      "license": "creativeml-openrail-m"
+    },
+    {
+      "path": "visual/checkpoints/ltx-2.3-22b-distilled-fp8.safetensors",
+      "bytes": 29531884062,
+      "url": "https://huggingface.co/Lightricks/LTX-2.3-fp8/resolve/91eda216f820e5ecb3d17dc9fe3b7cdaf56b587d/ltx-2.3-22b-distilled-fp8.safetensors",
+      "sha256": "d9646b6f2d5c42d337b23671634c43bfeece6989644f51b4a3aa088465ccd3b2",
+      "license": "LTX Model License"
+    },
+    {
+      "path": "visual/diffusion_models/flux-2-klein-4b.safetensors",
+      "bytes": 7751105712,
+      "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc27f91deacad38e78976d1f2b499d76a294/flux-2-klein-4b.safetensors",
+      "sha256": "ec3d4e733a771f61c052fb4856c48b336c55eaf2c65487c2a1faeb9bbda7a343",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/diffusion_models/flux-2-klein-9b.safetensors",
+      "bytes": 18157185168,
+      "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-9B/resolve/1498bcb8aaebb230bae82c34b02ecc4087beebac/flux-2-klein-9b.safetensors",
+      "sha256": "0975d6b77b5f510b99547d6724a208e36527df654e8f6134f59ece3f9f30da58",
+      "license": "FLUX Non-Commercial License"
+    },
+    {
+      "path": "visual/diffusion_models/flux2_dev_fp8mixed.safetensors",
+      "bytes": 35455599592,
+      "url": "https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/9630c1b4b6e690497ae0c19bb6b1b35d4ebedcb7/split_files/diffusion_models/flux2_dev_fp8mixed.safetensors",
+      "sha256": "863a82e4ff950a42a6b0e80bea824828f129eb1a8fbbdbd9e8cb29859127b486",
+      "license": "FLUX Non-Commercial License"
+    },
+    {
+      "path": "visual/diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors",
+      "bytes": 20430679144,
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image/resolve/1f12b17be14c89b026c51a91d67c32f84bb047bc/split_files/diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors",
+      "sha256": "5dc80554d5d83390046a2f4a94ece06afb7700bf7b0aaf8bde9769793875876b",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors",
+      "bytes": 20533762817,
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-Edit/resolve/f68ace85e60b4a02a323e394253731947657b7d2/split_files/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors",
+      "sha256": "c9fdc158e46d3b61ef75f21ae866ca2fe808bf4a53643120d1c1e87c19280a4e",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+      "bytes": 14294742832,
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+      "sha256": "6122e79d55e0f235698d11d657f3b196c5273c830da00b2b013c5a048d5e6a42",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+      "bytes": 14294742832,
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+      "sha256": "5471a457b6ac404202a5fbe6c11595a3d5641fc766b00f38763f72303fffc21e",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors",
+      "bytes": 9999658848,
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors",
+      "sha256": "456f901338bd9eadbded3828b819109a9b68e8a525ca5cf8d0049a69fcfeca1e",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/diffusion_models/z_image_bf16.safetensors",
+      "bytes": 12309866400,
+      "url": "https://huggingface.co/Comfy-Org/Z-Image/resolve/94d47a468ec820d29a5dc09d4642539d76d49542/split_files/diffusion_models/z_image_bf16.safetensors",
+      "sha256": "996a67d3ff666946b1c25cbc16d1b1918b6cc0ac166309e23fe3b3d830263dee",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/diffusion_models/z_image_turbo_bf16.safetensors",
+      "bytes": 12309866400,
+      "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/diffusion_models/z_image_turbo_bf16.safetensors",
+      "sha256": "2407613050b809ffdff18a4ac99af83ea6b95443ecebdf80e064a79c825574a6",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/frame_interpolation/rife_v4.26.safetensors",
+      "bytes": 22674688,
+      "url": "https://huggingface.co/Comfy-Org/Frame-Interpolation/resolve/aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc/frame_interpolation/rife_v4.26.safetensors",
+      "sha256": "151874592c877740e5db11522f4514df569eeafb0a0fcb2696f16e9e8d317c94",
+      "license": null
+    },
+    {
+      "path": "visual/loras/Flux_2-Turbo-LoRA_comfyui.safetensors",
+      "bytes": 2760814880,
+      "url": "https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/9630c1b4b6e690497ae0c19bb6b1b35d4ebedcb7/split_files/loras/Flux_2-Turbo-LoRA_comfyui.safetensors",
+      "sha256": "011487390b8020baf22a9d543930c90d74a4809b7241bee6b0622777b17b413b",
+      "license": null
+    },
+    {
+      "path": "visual/loras/Qwen-Image-2512-Lightning-4steps-V1.0-bf16.safetensors",
+      "bytes": 849608296,
+      "url": "https://huggingface.co/lightx2v/Qwen-Image-2512-Lightning/resolve/4609161e308ce82018a42c2a0c9b107e865bb751/Qwen-Image-2512-Lightning-4steps-V1.0-bf16.safetensors",
+      "sha256": "de0d236e54ecf2c43b32447d13478c6eae0d361b1fed48c69675b084fa240d87",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/loras/add-detail-xl.safetensors",
+      "bytes": 228452344,
+      "backup": "Exact upstream artifact and license not established."
+    },
+    {
+      "path": "visual/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+      "bytes": 1226977424,
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+      "sha256": "d176c808d6fc461999b68e321efcb7501b20b8c3797523ed0df14f7d1deff11e",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+      "bytes": 1226977424,
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+      "sha256": "024f21de095bc8fad9809ded3e9e49a2e170dcf27075da8145ba7d60d8aab7f9",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/text_encoders/gemma_3_12B_it_fp4_mixed.safetensors",
+      "bytes": 9447702218,
+      "url": "https://huggingface.co/Comfy-Org/ltx-2/resolve/ccde4ba417d7900669fd56dd292a883cee11ff37/split_files/text_encoders/gemma_3_12B_it_fp4_mixed.safetensors",
+      "sha256": "aaca463d11e6d8d2a4bdb0d6299214c15ef78a3f73e0ef8113d5a9d0219b3f6d",
+      "license": "Gemma terms"
+    },
+    {
+      "path": "visual/text_encoders/mistral_3_small_flux2_fp8.safetensors",
+      "bytes": 18034640095,
+      "url": "https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/9630c1b4b6e690497ae0c19bb6b1b35d4ebedcb7/split_files/text_encoders/mistral_3_small_flux2_fp8.safetensors",
+      "sha256": "e3467b7d912a234fb929cdf215dc08efdb011810b44bc21081c4234cc75b370e",
+      "license": "See FLUX.2-dev model terms"
+    },
+    {
+      "path": "visual/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "bytes": 9384670680,
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image/resolve/1f12b17be14c89b026c51a91d67c32f84bb047bc/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "sha256": "cb5636d852a0ea6a9075ab1bef496c0db7aef13c02350571e388aea959c5c0b4",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/text_encoders/qwen_3_4b.safetensors",
+      "bytes": 8044982048,
+      "url": "https://huggingface.co/Comfy-Org/Z-Image/resolve/94d47a468ec820d29a5dc09d4642539d76d49542/split_files/text_encoders/qwen_3_4b.safetensors",
+      "sha256": "6c671498573ac2f7a5501502ccce8d2b08ea6ca2f661c458e708f36b36edfc5a",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/text_encoders/qwen_3_8b_fp8mixed.safetensors",
+      "bytes": 8664848742,
+      "url": "https://huggingface.co/Comfy-Org/Flux-2-Klein-9B/resolve/1138ce884c8e977cdacacbe779784fec4426bb3f/split_files/text_encoders/qwen_3_8b_fp8mixed.safetensors",
+      "sha256": "abad16806e0cbabc54e0325d6565847443fe396d5f0be38bb3cd3fe75a1201d6",
+      "license": null
+    },
+    {
+      "path": "visual/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "bytes": 6735906897,
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.1/resolve/d6258323e18f14c60d37899da97ca555f3118259/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "sha256": "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/upscale_models/RealESRGAN_x2plus.pth",
+      "bytes": 67061725,
+      "source": "https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.1",
+      "license": "BSD-3-Clause (upstream)",
+      "backup": "Matching release filename and size; no upstream SHA-256 established."
+    },
+    {
+      "path": "visual/vae/ae.safetensors",
+      "bytes": 335304388,
+      "url": "https://huggingface.co/Comfy-Org/Z-Image/resolve/94d47a468ec820d29a5dc09d4642539d76d49542/split_files/vae/ae.safetensors",
+      "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/vae/flux2-vae.safetensors",
+      "bytes": 336211292,
+      "url": "https://huggingface.co/Comfy-Org/Flux-2-Klein-9B/resolve/1138ce884c8e977cdacacbe779784fec4426bb3f/split_files/vae/flux2-vae.safetensors",
+      "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+      "license": null
+    },
+    {
+      "path": "visual/vae/qwen_image_vae.safetensors",
+      "bytes": 253806246,
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image/resolve/1f12b17be14c89b026c51a91d67c32f84bb047bc/split_files/vae/qwen_image_vae.safetensors",
+      "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/vae/wan2.2_vae.safetensors",
+      "bytes": 1409400960,
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/vae/wan2.2_vae.safetensors",
+      "sha256": "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/vae/wan_2.1_vae.safetensors",
+      "bytes": 253815318,
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.1/resolve/d6258323e18f14c60d37899da97ca555f3118259/split_files/vae/wan_2.1_vae.safetensors",
+      "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b",
+      "license": "apache-2.0"
+    }
+  ]
+}

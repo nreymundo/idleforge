@@ -1,0 +1,93 @@
+{
+	admin off
+	persist_config off
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+	}
+}
+
+http://127.0.0.1:17803 {
+	bind 127.0.0.1
+	respond /health 200
+}
+
+*.{$AI_DOMAIN} {
+	bind {$LAN_BIND}
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+		resolvers {$DNS_RESOLVERS}
+		# Pi-hole can cache the previous DNS-01 challenge for five minutes.
+		propagation_timeout 10m
+	}
+
+	@blocked not remote_ip {$LAN_NETWORKS}
+	@crossSite header Sec-Fetch-Site cross-site
+	@heiss host {$HEISS_SITE}.{$AI_DOMAIN}
+	@comfy host {$COMFY_SITE}.{$AI_DOMAIN}
+	@audio host {$AUDIO_SITE}.{$AI_DOMAIN}
+	@swap host {$SWAP_SITE}.{$AI_DOMAIN}
+	@basalt host {$BASALT_SITE}.{$AI_DOMAIN}
+	@api {
+		host {$API_SITE}.{$AI_DOMAIN}
+		path /v1/* /idleforge/status
+	}
+
+	route {
+		respond @blocked 403
+		respond @crossSite 403
+		header X-Frame-Options DENY
+		# HEISS treats these allowlisted clients as local administrators.
+		reverse_proxy @heiss 127.0.0.1:7803 {
+			header_up -X-Forwarded-For
+			header_up -X-Forwarded-Host
+			header_up -X-Forwarded-Proto
+			header_up -Forwarded
+			header_up -Via
+			header_up -X-Real-IP
+			header_up -CF-Connecting-IP
+			header_up -True-Client-IP
+			header_up -Fastly-Client-IP
+			header_up -X-Client-IP
+			header_up -X-Cluster-Client-IP
+		}
+		handle @comfy {
+			rewrite * /comfyui{uri}
+			reverse_proxy 127.0.0.1:8080
+		}
+		handle @audio {
+			rewrite * /audiocpp{uri}
+			reverse_proxy 127.0.0.1:8080
+		}
+		# llama-swap passes Host through to Basalt. Translate only same-origin requests.
+		handle @api {
+			@apiOrigin header Origin https://{$API_SITE}.{$AI_DOMAIN}
+			request_header @apiOrigin Origin http://127.0.0.1:8080
+			reverse_proxy 127.0.0.1:8080 {
+				header_up Host {upstream_hostport}
+			}
+		}
+		handle @swap {
+			@swapOrigin header Origin https://{$SWAP_SITE}.{$AI_DOMAIN}
+			request_header @swapOrigin Origin http://127.0.0.1:8080
+			reverse_proxy 127.0.0.1:8080 {
+				header_up Host {upstream_hostport}
+			}
+		}
+		# Direct access only: browsing must not start or switch models.
+		handle @basalt {
+			@basaltOrigin header Origin https://{$BASALT_SITE}.{$AI_DOMAIN}
+			request_header @basaltOrigin Origin http://127.0.0.1:18081
+			reverse_proxy 127.0.0.1:18082 {
+				header_up Host 127.0.0.1:18081
+			}
+		}
+		respond 404
+	}
+
+	handle_errors 502 {
+		respond @basalt "Basalt is offline. Load a Basalt model in llama-swap, then refresh." 503
+		respond 502
+	}
+}

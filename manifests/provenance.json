@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "scope": "Application source and direct runtime references, the HEISS patch, and workflow publication decisions. This is not a dependency SBOM, a grant of rights, or a model-weight license inventory.",
+  "applications": [
+    {"name": "Go", "reference": "1.26-alpine", "license": "BSD-3-Clause", "evidence": "https://go.dev/LICENSE", "used_by": "services/inference/Dockerfile"},
+    {"name": "Caddy", "reference": "v2.11.9", "license": "Apache-2.0", "evidence": "https://github.com/caddyserver/caddy/blob/v2.11.9/LICENSE", "used_by": "services/common/caddy/Dockerfile"},
+    {"name": "Caddy DNS Cloudflare", "reference": "v0.2.4", "license": "Apache-2.0", "evidence": "https://github.com/caddy-dns/cloudflare/blob/v0.2.4/LICENSE", "used_by": "services/common/caddy/Dockerfile"},
+    {"name": "llama-swap", "reference": "v269", "license": "MIT", "evidence": "https://github.com/mostlygeek/llama-swap/blob/v269/LICENSE.md", "used_by": "services/inference/Dockerfile"},
+    {"name": "Basalt", "reference": "v0.7.3", "license": "MIT", "evidence": "https://github.com/jesdga95/basalt/blob/v0.7.3/LICENSE", "used_by": "services/llm/basalt/Dockerfile", "note": "Tagged license text identifies MIT; the release binary's bundled dependencies and notices are not covered by this finding."},
+    {"name": "ComfyUI", "reference": "v0.48.0", "license": "GPL-3.0", "evidence": "https://github.com/Comfy-Org/ComfyUI/blob/v0.48.0/LICENSE", "used_by": "services/visual/comfyui/Dockerfile", "note": "When conveying a built image containing ComfyUI, comply with GPL notice and corresponding-source requirements; a recipe linking to upstream is not itself a binary distribution."},
+    {"name": "HEISS-UI", "reference": "v0.18.2", "license": "MIT", "evidence": "https://github.com/tristmeister/HEISS-UI/blob/v0.18.2/LICENSE", "used_by": "services/visual/heiss/Dockerfile"},
+    {"name": "audio.cpp", "reference": "v0.9.8", "license": "Apache-2.0", "evidence": "https://github.com/0xShug0/audio.cpp/blob/v0.9.8/LICENSE", "used_by": "services/audio/audiocpp/Dockerfile", "note": "Tagged license text identifies Apache-2.0; this is not a grant for weights used by the server."},
+    {"name": "sherpa-onnx", "reference": "v1.12.28", "license": "Apache-2.0", "evidence": "https://github.com/k2-fsa/sherpa-onnx/blob/v1.12.28/LICENSE", "used_by": "services/audio/alignment/Dockerfile"},
+    {"name": "Demucs", "reference": "v4.0.1", "license": "MIT", "evidence": "https://github.com/facebookresearch/demucs/blob/v4.0.1/LICENSE", "used_by": "services/audio/restoration/Dockerfile"},
+    {"name": "Silero VAD", "reference": "v5.1.2", "license": "MIT", "evidence": "https://github.com/snakers4/silero-vad/blob/v5.1.2/LICENSE", "used_by": "services/audio/restoration/Dockerfile"},
+    {"name": "DeepFilterNet", "reference": "v0.5.6", "license": "Apache-2.0 OR MIT", "evidence": "https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/LICENSE", "used_by": "services/audio/restoration/Dockerfile"}
+  ],
+  "patches": [
+    {
+      "path": "services/visual/heiss/lease.patch",
+      "upstream_paths": ["server/comfy.js", "server/index.js"],
+      "upstream_reference": "tristmeister/HEISS-UI@v0.18.2",
+      "upstream_license": "MIT",
+      "evidence": "https://github.com/tristmeister/HEISS-UI/blob/v0.18.2/LICENSE",
+      "publication_review": "Carry the upstream copyright and permission notice when conveying copied portions. Preserve it in any redistributed patched image. Confirm rights in locally added changes separately."
+    }
+  ],
+  "workflows": {
+    "path": "workflows/comfyui/",
+    "publication": "excluded-by-default",
+    "license": null,
+    "origin": "Not verified per export. Core-node IDs and links are clues, not evidence that the whole graph is licensed for redistribution.",
+    "observations": [
+      "Exports may reference input assets that are not cleared for release.",
+      "Exports carry authored prompts or notes, output naming, and in some cases external model or documentation links. Review nested nodes, metadata and custom nodes as well as visible widgets.",
+      "For exports with comfy-core registry metadata or template-like notes, identify the original sources and retain required notices before publication."
+    ],
+    "release_requirements": ["Confirm source, author and redistribution terms per graph and separately for referenced assets, model files and custom nodes.", "Replace private prompts, filenames, URLs and metadata with public-safe examples; publish reviewed copies only."]
+  },
+  "unresolved": [
+    "Container and release-binary redistribution requires an inventory of actual layers, bundled dependencies, weights, notices, and any source obligations. This review covers the recipes and cited direct upstreams, not those image artifacts.",
+    "The HEISS Dockerfile copies a bundled workflows directory from upstream. Check its per-file rights before publishing that image, independently of the Git ignore for local exports.",
+    "Check external host dependencies and integration software not vendored here, and keep model and example-asset provenance separate from software licensing."
+  ]
+}

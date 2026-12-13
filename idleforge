@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Manage the checkout containing this executable, never the caller's directory."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess as sp
+import sys
+
+ROOT = Path(__file__).resolve().parent
+COMPOSE = ['docker', 'compose']
+ALL = COMPOSE + ['--profile', '*']
+BACKENDS = {'comfyui': 'visual/comfyui', 'basalt': 'llm/basalt'}
+DIRS = '''models/audio/tts/Kokoro models/audio/stt models/audio/diarization models/audio/music
+models/audio/effects models/visual models/llm/basalt data/audio/voices data/comfyui/default/workflows
+workflows/comfyui data/heiss data/caddy/config data/caddy/data cache/comfyui/temp cache/heiss
+inputs/images inputs/audio inputs/video inputs/documents outputs/images outputs/audio outputs/video
+outputs/text projects datasets/raw datasets/processed local tmp'''.split()
+
+
+def run(*args, capture=False):
+    return sp.run(args, check=True, text=True, stdout=sp.PIPE if capture else None).stdout
+
+
+def setting(key, default=''):
+    if key in os.environ:
+        return os.environ[key]
+    path = Path('.env')
+    if path.exists():
+        for line in reversed(path.read_text().splitlines()):
+            name, _, value = line.partition('=')
+            if name.strip() == key:
+                return value.split(' #')[0].strip().strip('"\'')
+    return default
+
+
+def storage():
+    if setting('REQUIRE_MODEL_MOUNT', '1') != '0' and not Path('models').is_mount():
+        raise SystemExit('Mount models first, or set REQUIRE_MODEL_MOUNT=0 in .env for directory storage.')
+
+
+def setup():
+    if not Path('.env').exists():
+        env = Path('.env.example').read_text().replace('PUID=1000', f'PUID={os.getuid()}').replace('PGID=1000', f'PGID={os.getgid()}')
+        with open('.env', 'x', opener=lambda path, flags: os.open(path, flags, 0o600)) as out:
+            out.write(env)
+    Path('models').mkdir(exist_ok=True)
+    storage()
+    for directory in DIRS:
+        Path(directory).mkdir(parents=True, exist_ok=True)
+    for config in Path(setting('BASALT_CONFIG_DIR', 'services/llm/basalt')).glob('*.json'):
+        for model in json.loads(config.read_text())['models']:
+            alias = model['alias']
+            if not alias.isidentifier() and not alias.replace('-', '_').isidentifier():
+                raise SystemExit('Invalid model alias')
+            (Path('data/basalt') / alias).mkdir(parents=True, exist_ok=True)
+    print('Directories ready. No models downloaded or services started.')
+
+
+def doctor():
+    failures = []
+    def check(label, ok):
+        print('OK' if ok else 'FAIL', label)
+        if not ok:
+            failures.append(label)
+    check('local environment', Path('.env').is_file())
+    for directory in DIRS:
+        check(directory, Path(directory).is_dir() and os.access(directory, os.W_OK))
+    check('model storage', setting('REQUIRE_MODEL_MOUNT', '1') == '0' or Path('models').is_mount())
+    print('Free GiB:', shutil.disk_usage('.').free // 2**30)
+    for command in [COMPOSE + ['version'], COMPOSE + ['config', '-q'],
+                    ['docker', 'info', '--format', '{{json .Runtimes}}'],
+                    ['nvidia-smi', '--query-gpu=name,driver_version,memory.total,compute_cap', '--format=csv']]:
+        try:
+            result = run(*command, capture=True).strip()
+            if result:
+                print(result)
+            if command[1] == 'info':
+                check('NVIDIA container runtime', 'nvidia' in json.loads(result))
+            else:
+                check(' '.join(command[:2]), True)
+        except (OSError, sp.CalledProcessError):
+            check(' '.join(command[:2]), False)
+    if 'lan' in setting('COMPOSE_PROFILES').split(','):
+        check('private Caddy environment', Path('services/common/caddy/.env').is_file())
+    for port in (7803, 8080, 18190, 18188, 18081, 18082, 18189):
+        with socket.socket() as sock:
+            print(port, 'listening (check owner before starting)' if sock.connect_ex(('127.0.0.1', port)) == 0 else 'idle')
+    inventory = json.loads(Path('manifests/models.json').read_text())['files']
+    missing = [entry for entry in inventory if not (Path('models') / entry['path']).is_file()]
+    print(f'Missing optional models: {len(missing)}/{len(inventory)}')
+    for entry in missing:
+        print('Missing:', entry['path'])
+    return int(bool(failures))
+
+
+def gaming():
+    from services.inference.gaming import matches
+
+    enabled = setting('PAUSE_FOR_GAMES', '1') != '0'
+    found = list(matches())
+    print('Gaming protection (configured):', 'enabled' if enabled else 'disabled')
+    print('Host matches:', ', '.join(f'{name} (PID {pid})' for pid, name in found) or 'none')
+    print('New GPU leases (host prediction):', 'blocked' if enabled and found else 'allowed')
+    print('GPU policy: finish admitted work, then unload' if enabled and found else 'GPU policy: normal')
+    print('CPU speech: unaffected by this guard')
+    try:
+        result = sp.run(['docker', 'ps', '--filter', 'label=local.ai.lease', '--format',
+                         '{{.Label "local.ai.lease"}}'], capture_output=True, text=True, timeout=3, check=True)
+        backend = result.stdout.strip() or 'none running'
+    except (OSError, sp.SubprocessError):
+        backend = 'unknown (Docker unavailable)'
+    print('Running GPU backend:', backend)
+    if backend not in ('none running', 'unknown (Docker unavailable)'):
+        run(*COMPOSE, 'exec', '-T', 'manager', 'python', '-c', '''
+from pathlib import Path
+import time
+p = Path('/control/draining')
+if p.exists():
+    print('Draining for', int(time.time() - p.stat().st_mtime), 'seconds; no automatic cancellation')
+''')
+        if backend == 'comfyui_auto':
+            run('docker', 'exec', 'idleforge-inference', 'python', '-c', '''
+import json, urllib.request
+q = json.load(urllib.request.urlopen('http://127.0.0.1:18188/queue', timeout=3))
+print('ComfyUI running:', len(q['queue_running']), 'pending:', len(q['queue_pending']))
+''')
+
+
+def build():
+    run(*ALL, 'build')
+    for name, folder in BACKENDS.items():
+        run('docker', 'build', '-t', 'idleforge-' + name, 'services/' + folder)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, epilog='update rebuilds the checked-out versions; use update --check for pending Git changes. No automatic pulls or deployments.')
+    parser.add_argument('action', choices='setup doctor gaming unload audit models build start stop restart status logs update backup restore'.split())
+    parser.add_argument('args', nargs=argparse.REMAINDER)
+    opts = parser.parse_args()
+    action, args = opts.action, opts.args
+    if action in ('backup', 'restore') and args:
+        args = [str(Path(a).absolute()) if not a.startswith('-') else a for a in args]
+    os.chdir(ROOT)
+    if action in ('audit', 'models', 'backup', 'restore'):
+        if action in ('backup', 'restore'):
+            if action == 'backup' and args and '--help' not in args:
+                if run(*ALL, 'ps', '--status', 'running', '-q', capture=True).strip():
+                    parser.error('Stop services with ./idleforge stop before backing up')
+            args = [action, *args]
+            action = 'state'
+        if action != 'audit':
+            os.environ['REQUIRE_MODEL_MOUNT'] = setting('REQUIRE_MODEL_MOUNT', '1')
+        return sp.call([sys.executable, f'scripts/{action}.py', *args])
+    if action == 'update' and args == ['--check']:
+        if Path(run('git', 'rev-parse', '--show-toplevel', capture=True).strip()) != ROOT:
+            parser.error('This checkout is not the repository root')
+        run('git', 'fetch')
+        run('git', 'log', '--oneline', 'HEAD..@{upstream}')
+        return
+    if action == 'unload':
+        if args != ['--force']:
+            parser.error('Use unload --force to cancel running and queued GPU work')
+        lease = run('docker', 'ps', '-q', '--filter', 'label=local.ai.lease',
+                    '--filter', 'name=^/idleforge-inference$', capture=True).strip()
+        if lease:
+            run('docker', 'kill', lease)
+        else:
+            print('No GPU backend running')
+        return
+    if args and action != 'logs':
+        parser.error('unexpected arguments: ' + ' '.join(args))
+    if action == 'setup':
+        setup()
+    elif action == 'doctor':
+        return doctor()
+    elif action == 'gaming':
+        gaming()
+    elif action in ('build', 'update'):
+        build()
+    elif action in ('start', 'restart'):
+        storage()
+        if not Path('.env').is_file():
+            parser.error('Run ./idleforge setup first')
+        enabled = setting('COMPOSE_PROFILES').split(',')
+        services = ['manager', 'llama-swap', 'heiss', 'transcription']
+        if 'lan' in enabled or '*' in enabled:
+            if not Path('services/common/caddy/.env').is_file():
+                parser.error('Create services/common/caddy/.env before enabling LAN')
+            services.append('caddy')
+        if 'audio-tools' in enabled or '*' in enabled:
+            services.append('dictation')
+        run(*COMPOSE, 'up', '-d', '--wait', *(['--force-recreate'] if action == 'restart' else []), *services)
+    elif action == 'stop':
+        run(*ALL, 'stop')
+    elif action == 'status':
+        run(*ALL, 'ps', '-a')
+    elif action == 'logs':
+        run(*ALL, 'logs', '--tail', '100', *args)
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (OSError, sp.CalledProcessError, ValueError) as error:
+        sys.exit(str(error))
