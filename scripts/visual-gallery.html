@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'">
+<title>Image Trials | Blind comparison gallery</title>
+<style>
+:root { color-scheme: light; --paper:#f4efe4; --ink:#24281f; --soft:#54574a; --line:#b7b2a1; --accent:#9b3b20; --mat:#e7dfd1; --mono:ui-monospace,"Courier New",monospace; }
+* { box-sizing:border-box; }
+body { margin:0; background:radial-gradient(ellipse at 86% 0%, #e8dfc7, transparent 42rem), var(--paper); color:var(--ink); font:1rem/1.5 Georgia,serif; }
+body:has(dialog[open]) { overflow:hidden; }
+main { width:min(94%, 84rem); margin:auto; padding:2.5rem 0 5rem; }
+.masthead { border-block:1px solid var(--ink); padding:1rem 0 1.5rem; }
+.kicker, label, button, select, .specs, .count { font:600 .78rem/1.4 var(--mono); letter-spacing:.06em; }
+.kicker { text-transform:uppercase; color:var(--accent); margin:0; }
+h1, h2, h3, p, figure { margin:0; }
+h1 { font-size:clamp(3.8rem, 11vw, 9.5rem); font-weight:normal; letter-spacing:-.08em; line-height:1; margin:0 0 .45rem -.06em; }
+.lede { max-width:42rem; color:var(--soft); font-size:clamp(1rem, 2vw, 1.25rem); }
+.toolbar { display:flex; flex-wrap:wrap; align-items:end; gap:.9rem 1.2rem; padding:1.2rem 0; border-bottom:1px solid var(--line); }
+.filter { display:grid; gap:.3rem; min-width:0; }
+label { text-transform:uppercase; }
+button, select { color:inherit; background:var(--paper); border:1px solid var(--ink); border-radius:0; min-height:2.75rem; padding:.55rem .85rem; }
+select { max-width:100%; }
+button { cursor:pointer; }
+button:hover { background:var(--mat); }
+#reveal { background:var(--ink); color:var(--paper); }
+#reveal:hover { background:var(--accent); }
+:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+.count { align-self:center; color:var(--soft); margin-left:auto; }
+.case { padding:2rem 0; border-bottom:1px solid var(--line); }
+.case-header { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 15rem); align-items:start; gap:1.5rem; margin-bottom:1.25rem; }
+.case-header h2 { font-size:clamp(1.9rem, 4vw, 3.4rem); line-height:1.05; font-weight:normal; letter-spacing:-.04em; margin:.2rem 0 .55rem; overflow-wrap:anywhere; }
+.prompt { max-width:65rem; color:var(--soft); white-space:pre-wrap; overflow-wrap:anywhere; }
+.references { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); gap:.55rem; }
+.references:empty { display:none; }
+.references figcaption { margin-top:.3rem; }
+.sheet { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap:1.35rem 1rem; }
+.card { min-width:0; }
+.image-button { position:relative; display:block; width:100%; aspect-ratio:1; background:var(--mat); border:0; padding:0; overflow:hidden; }
+.image-button img { display:block; width:100%; height:100%; object-fit:contain; }
+.image-button::after { content:'+'; position:absolute; bottom:.5rem; right:.5rem; display:grid; place-items:center; width:1.65rem; height:1.65rem; background:var(--ink); color:var(--paper); }
+.image-button:hover::after { background:var(--accent); }
+.card figcaption { border-top:2px solid var(--ink); margin-top:.45rem; padding:.45rem 0; }
+.card-name { font-size:1.15rem; overflow-wrap:anywhere; }
+.specs { display:flex; flex-wrap:wrap; gap:.3rem .85rem; color:var(--soft); margin-top:.35rem; }
+.specs[hidden], [hidden] { display:none; }
+.empty { padding:2rem 0; }
+dialog { width:max-content; max-width:calc(100% - 1.25rem); max-height:calc(100% - 1.25rem); padding:.75rem; margin:auto; border:1px solid var(--ink); background:var(--paper); color:var(--ink); }
+dialog::backdrop { background:#151711e0; }
+.viewer-bar { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding-bottom:.6rem; }
+.viewer-bar h2 { font-size:1.1rem; overflow-wrap:anywhere; }
+#full-image { display:block; max-width:100%; max-height:calc(100dvh - 7rem); width:auto; height:auto; object-fit:contain; margin:auto; }
+@media (max-width:38rem) { main { padding-top:1rem; } .case-header { grid-template-columns:1fr; gap:.8rem; } .references { max-width:15rem; } .sheet { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem .7rem; } .count { width:100%; margin:0; } }
+@media (prefers-reduced-motion:no-preference) { .masthead { animation:arrive .4s ease-out both; } @keyframes arrive { from { opacity:0; transform:translateY(.4rem); } } }
+</style>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <p class="kicker">Local image benchmark / Contact sheets</p>
+    <h1>Image Trials</h1>
+    <p class="lede">Compare the outputs before you see who made them. Open any frame to inspect the full image, then reveal models and run metrics when you are ready.</p>
+  </header>
+  <div class="toolbar">
+    <div class="filter"><label for="case-filter">Test case</label><select id="case-filter"><option value="">All cases</option></select></div>
+    <button id="reveal" type="button" aria-pressed="false">Reveal models &amp; metrics</button>
+    <p class="count" id="count" role="status"></p>
+  </div>
+  <div id="sheets"></div>
+</main>
+<dialog id="viewer" aria-labelledby="viewer-title">
+  <div class="viewer-bar">
+    <h2 id="viewer-title"></h2>
+    <form method="dialog"><button type="submit" autofocus>Close</button></form>
+  </div>
+  <img id="full-image" alt="">
+</dialog>
+<script>
+const results = __RESULTS__;
+
+const filter = document.querySelector('#case-filter');
+const reveal = document.querySelector('#reveal');
+const count = document.querySelector('#count');
+const sheets = document.querySelector('#sheets');
+const viewer = document.querySelector('#viewer');
+const viewerTitle = document.querySelector('#viewer-title');
+const fullImage = document.querySelector('#full-image');
+const groups = new Map();
+const cases = [];
+let revealed = false;
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// A deterministic shuffle per case keeps blind labels stable without making
+// the same slot stand for the same model in every case.
+function shuffle(items, key) {
+  let state = 2166136261;
+  for (let i = 0; i < key.length; i++) state = Math.imul(state ^ key.charCodeAt(i), 16777619);
+  for (let i = items.length - 1; i > 0; i--) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const j = Math.floor((state / 4294967296) * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+}
+
+function imageButton(path, context, caption) {
+  const button = el('button', 'image-button');
+  button.type = 'button';
+  button.setAttribute('aria-haspopup', 'dialog');
+  const image = el('img');
+  image.src = path;
+  image.alt = '';
+  image.loading = 'lazy';
+  button.append(image);
+  button.addEventListener('click', () => {
+    viewerTitle.textContent = `${context} / ${caption.textContent}`;
+    fullImage.alt = caption.textContent;
+    fullImage.src = path;
+    viewer.showModal();
+  });
+  return button;
+}
+
+function stats(row) {
+  const line = el('div', 'specs');
+  for (const [label, value, unit] of [
+    ['Time', row.seconds, ' s'], ['VRAM', row.vram, ' MiB'], ['RAM', row.ram, ' MiB'], ['Seed', row.seed, '']
+  ]) {
+    const formatted = Number.isFinite(value)
+      ? `${value.toLocaleString('en-US', {maximumFractionDigits: 2, useGrouping: label !== 'Seed'})}${unit}`
+      : 'Unavailable';
+    line.append(el('span', '', `${label}: ${formatted}`));
+  }
+  line.hidden = true;
+  return line;
+}
+
+for (const row of results) {
+  if (!groups.has(row.case)) groups.set(row.case, []);
+  groups.get(row.case).push(row);
+}
+
+for (const [label, rows] of groups) {
+  shuffle(rows, label);
+  const index = cases.length;
+  const option = el('option', '', label);
+  option.value = String(index);
+  filter.append(option);
+
+  const section = el('section', 'case');
+  const header = el('header', 'case-header');
+  const intro = el('div');
+  const title = el('h2', '', label);
+  title.id = `case-${index}`;
+  section.setAttribute('aria-labelledby', title.id);
+  intro.append(el('p', 'kicker', `Case ${String(index + 1).padStart(2, '0')}`), title);
+  for (const prompt of new Set(rows.map(row => row.prompt))) intro.append(el('p', 'prompt', prompt));
+  const references = el('div', 'references');
+  const paths = [...new Set(rows.map(row => row.reference).filter(Boolean))];
+  paths.forEach((path, i) => {
+    const figure = el('figure');
+    const caption = el('figcaption', 'kicker', paths.length === 1 ? 'Input reference' : `Input reference ${i + 1}`);
+    const button = imageButton(path, label, caption);
+    button.setAttribute('aria-label', `Inspect ${caption.textContent}`);
+    figure.append(button, caption);
+    references.append(figure);
+  });
+  header.append(intro, references);
+
+  const sheet = el('div', 'sheet');
+  const cards = rows.map((row, i) => {
+    const blind = `Frame ${String(i + 1).padStart(2, '0')}`;
+    const card = el('figure', 'card');
+    const caption = el('figcaption');
+    const name = el('h3', 'card-name', blind);
+    const metrics = stats(row);
+    const button = imageButton(row.image, label, name);
+    button.setAttribute('aria-label', `Inspect ${blind}`);
+    caption.append(name, metrics);
+    card.append(button, caption);
+    sheet.append(card);
+    return { blind, model: row.model, name, metrics, button };
+  });
+  section.append(header, sheet);
+  sheets.append(section);
+  cases.push({ section, cards });
+}
+
+function applyFilter() {
+  let frames = 0;
+  let visibleCases = 0;
+  cases.forEach(({section, cards}, i) => {
+    section.hidden = filter.value !== '' && filter.value !== String(i);
+    if (!section.hidden) {
+      visibleCases++;
+      frames += cards.length;
+    }
+  });
+  count.textContent = `${frames} ${frames === 1 ? 'frame' : 'frames'} / ${visibleCases} ${visibleCases === 1 ? 'case' : 'cases'}`;
+}
+
+filter.addEventListener('change', applyFilter);
+reveal.addEventListener('click', () => {
+  revealed = !revealed;
+  reveal.setAttribute('aria-pressed', revealed);
+  reveal.textContent = revealed ? 'Hide models & metrics' : 'Reveal models & metrics';
+  for (const {cards} of cases) {
+    for (const {blind, model, name, metrics, button} of cards) {
+      name.textContent = revealed ? `${blind} / ${model}` : blind;
+      metrics.hidden = !revealed;
+      button.setAttribute('aria-label', `Inspect ${name.textContent}`);
+    }
+  }
+});
+viewer.addEventListener('click', event => { if (event.target === viewer) viewer.close(); });
+viewer.addEventListener('close', () => fullImage.removeAttribute('src'));
+if (!cases.length) {
+  sheets.append(el('p', 'empty', 'No images were recorded for this run.'));
+  filter.disabled = reveal.disabled = true;
+}
+applyFilter();
+</script>
+</body>
+</html>

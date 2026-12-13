@@ -1,0 +1,85 @@
+--- a/server/index.js
++++ b/server/index.js
+@@ -110,11 +110,21 @@
+   return { command: npmCommand, args: args.map(quote), shell: true };
+ }
+ let comfyCache = { info: null, stats: null, fetchedAt: 0 };
++const catalog = "/cache/catalog.json";
++if (fs.existsSync(catalog)) {
++  comfyCache = { ...JSON.parse(fs.readFileSync(catalog, "utf8")), fetchedAt: 0 };
++}
+ 
+ async function loadComfyContext({ force = false } = {}) {
+   const fresh = !force && comfyCache.info && Date.now() - comfyCache.fetchedAt < 30000;
+   if (fresh) return comfyCache;
+-  const info = await comfy("/object_info");
++  let info;
++  try {
++    info = await comfy("/object_info");
++  } catch (error) {
++    if (comfyCache.info && error.cause?.code === "ECONNREFUSED") return comfyCache;
++    throw error;
++  }
+   const stats = await comfy("/system_stats").catch(() => ({}));
+   // Where ComfyUI keeps models, extra_model_paths.yaml included, so headers can be read there too.
+   setComfyFolderPaths(await comfy("/internal/folder_paths").catch(() => ({})));
+@@ -124,6 +134,8 @@
+     checkpoint: optionsFor(info, "CheckpointLoaderSimple", "ckpt_name")
+   }).catch(() => null);
+   comfyCache = { info, stats, fetchedAt: Date.now() };
++  fs.writeFileSync(catalog + ".tmp", JSON.stringify({ info, stats }));
++  fs.renameSync(catalog + ".tmp", catalog);
+   return comfyCache;
+ }
+ 
+@@ -737,6 +749,13 @@
+       ...(res.locals.foundComfy ? { found: res.locals.foundComfy } : {})
+     });
+   } catch (error) {
++    if (error.cause?.code === "ECONNREFUSED" && comfyCache.info) {
++      const router = await fetch("http://127.0.0.1:8080/health", { signal: AbortSignal.timeout(2000) }).catch(() => null);
++      if (router?.ok) {
++        res.json({ connected: true, url: "http://127.0.0.1:8080/comfyui", device: "On demand · asleep", sleeping: true });
++        return;
++      }
++    }
+     // Demo mode makes placeholder images without ComfyUI, so to the app it is connected.
+     if (demoMode) {
+       res.json({ connected: true, isMock: true, url: comfyUrl, latencyMs: 0, device: "Demo mode" });
+@@ -1625,6 +1644,18 @@
+   res.json({ ok: true, enabled: comfySearchEnabled() });
+ });
+ 
++// Wake before HEISS stages references and opens its direct progress socket.
++app.post(["/api/generate", "/api/upscale"], async (_req, res, next) => {
++  try {
++    await comfy("/system_stats", { timeout: 180000, wake: true });
++    comfyCache.fetchedAt = 0;
++  } catch (error) {
++    res.status(503).json({ ok: false, error: "Cannot start ComfyUI through llama-swap. Check for Wine/Proton or another GPU job. " + error.message });
++    return;
++  }
++  next();
++});
++
+ app.post("/api/generate", async (req, res) => {
+   const requestKey = encryptionKeyFromRequest(req);
+   const hidden = Boolean(req.body?.privateVault);
+--- a/server/comfy.js
++++ b/server/comfy.js
+@@ -236,12 +236,13 @@
+  * `status` and the untouched `raw` text next to the friendly message.
+  */
+ export async function comfy(pathname, options = {}) {
+-  const { timeout, ...init } = options;
++  const { timeout, wake, ...init } = options;
++  const base = wake || pathname === "/prompt" ? "http://127.0.0.1:8080/comfyui" : comfyUrl;
+   const limit = AbortSignal.timeout(Number(timeout) > 0 ? Number(timeout) : comfyTimeoutFor(pathname));
+   init.signal = init.signal ? AbortSignal.any([init.signal, limit]) : limit;
+   let response;
+   try {
+-    response = await fetch(`${comfyUrl}${pathname}`, init);
++    response = await fetch(`${base}${pathname}`, init);
+   } catch (error) {
+     noteComfyFetchError(error);
+     throw error;

@@ -1,0 +1,30 @@
+services:
+  heiss:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    environment:
+      HOST: 127.0.0.1
+      HEISS_ALLOW_LAN: '1'
+      HEISS_ALLOWED_HOSTS: ${HEISS_SITE:-heiss}.${AI_DOMAIN:-ai.example.com}
+      PORT: '7803'
+      HEISS_DATA_DIR: /data
+      HEISS_ENV_FILE: /data/.env
+      HEISS_COMFY_SEARCH: '0'
+      COMFY_URL: http://127.0.0.1:18188
+      COMFY_OUTPUT_DIR: /output
+      HEISS_COMFY_ROOT: /
+    volumes:
+      - ../../../data/heiss:/data
+      - ../../../cache/heiss:/cache
+      - ../../../outputs/images:/output:ro
+      - ../../../models/visual:/models:ro
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:7803/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      start_period: 12s
+      start_interval: 1s
