@@ -1,0 +1,32 @@
+services:
+  dictation:
+    profiles: [audio-tools]
+    build: .
+    user: "${PUID:-1000}:${PGID:-1000}"
+    network_mode: host
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=8m,mode=1777
+    environment:
+      HOME: /tmp
+      PULSE_SERVER: unix:/run/pulse-native
+      PULSE_SOURCE: ${DICTATION_PULSE_SOURCE:-@DEFAULT_SOURCE@}
+    healthcheck:
+      test: [CMD, curl, -qfsS, --noproxy, '*', --unix-socket, /run/ptt/control.sock, 'http://localhost/health']
+      interval: 10s
+      timeout: 2s
+    volumes:
+      - type: bind
+        source: ${XDG_RUNTIME_DIR:-/run/user/${PUID:-1000}}/pulse/native
+        target: /run/pulse-native
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${XDG_RUNTIME_DIR:-/run/user/${PUID:-1000}}/ai-dictation
+        target: /run/ptt
+        bind:
+          create_host_path: false

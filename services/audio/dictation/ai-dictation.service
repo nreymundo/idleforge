@@ -1,0 +1,18 @@
+[Unit]
+Description=Local push-to-talk via Docker Compose
+After=pipewire-pulse.socket
+Requires=pipewire-pulse.socket
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+# Link this unit from the checkout with systemctl --user link.
+WorkingDirectory=%Y
+RuntimeDirectory=ai-dictation
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/docker compose --project-directory ../../.. up -d --wait --force-recreate dictation
+ExecStop=/usr/bin/docker compose --project-directory ../../.. stop dictation
+TimeoutStartSec=90
+
+[Install]
+WantedBy=default.target

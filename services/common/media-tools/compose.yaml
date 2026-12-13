@@ -1,0 +1,19 @@
+services:
+  audio-tools:
+    profiles: [audio-tools]
+    image: idleforge-media-tools
+    build: .
+    user: "${PUID:-1000}:${PGID:-1000}"
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    environment:
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: '1'
+    volumes:
+      - ../../../inputs:/inputs:ro
+      - ../../../outputs:/outputs
+      - ../../../scripts:/scripts:ro
+      - ../../../data/audio/voices:/data/audio/voices:ro

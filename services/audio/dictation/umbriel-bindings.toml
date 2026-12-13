@@ -1,0 +1,3 @@
+# Add inside the existing [keybinds] table. Omit the F9 row to disable cleanup.
+"Mod+F8" = { action = "spawn sh -c 'exec \"$HOME/.local/bin/ai-dictation-ptt\" press raw'", release = "spawn sh -c 'exec \"$HOME/.local/bin/ai-dictation-ptt\" release raw'", repeat = false }
+"Mod+F9" = { action = "spawn sh -c 'exec \"$HOME/.local/bin/ai-dictation-ptt\" press clean'", release = "spawn sh -c 'exec \"$HOME/.local/bin/ai-dictation-ptt\" release clean'", repeat = false }

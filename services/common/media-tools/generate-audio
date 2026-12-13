@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+import argparse
+import base64
+import json
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+parser = argparse.ArgumentParser(description='Generate music or effects through llama-swap into /outputs/audio.')
+parser.add_argument('model', choices=['ace-step', 'stable-sfx'])
+parser.add_argument('prompt')
+parser.add_argument('filename', help='New filename ending in .wav')
+parser.add_argument('--seconds', type=int, default=10)
+parser.add_argument('--seed', type=int, default=42)
+parser.add_argument('--lyrics', help='Optional lyrics for ACE-Step')
+args = parser.parse_args()
+if Path(args.filename).name != args.filename or not args.filename.endswith('.wav'):
+    parser.error('Use a .wav filename without a directory')
+if args.seconds < 1:
+    parser.error('Duration must be positive')
+request = dict(text=args.prompt, duration_seconds=args.seconds, seed=args.seed)
+if args.model == 'ace-step':
+    request.update(task_route='text2music', lyrics=args.lyrics or '[Instrumental]')
+elif args.lyrics:
+    parser.error('Only ACE-Step supports lyrics')
+output = Path('/outputs/audio') / args.filename
+output.parent.mkdir(parents=True, exist_ok=True)
+if output.exists():
+    parser.error(f'{output} already exists')
+body = json.dumps(dict(model=args.model, request=request)).encode()
+try:
+    with urlopen(Request('http://127.0.0.1:8080/audioapi/v1/tasks/run', data=body,
+                         headers={'Content-Type': 'application/json'}), timeout=900) as response:
+        data = json.load(response)
+except HTTPError as error:
+    parser.error(error.read(2048).decode(errors='replace'))
+wav = base64.b64decode(data['audio'], validate=True)
+if wav[:4] != b'RIFF' or wav[8:12] != b'WAVE':
+    parser.error('No WAV audio returned')
+with output.open('xb') as f:
+    f.write(wav)
+print(output)

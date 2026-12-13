@@ -1,0 +1,31 @@
+services:
+  # Build only; the lifecycle manager creates the GPU container on demand.
+  speech-image:
+    profiles: [audio-build]
+    image: idleforge-audio-tts
+    build:
+      context: .
+      args:
+        CUDA_ARCHITECTURES: ${CUDA_ARCHITECTURES:-120-real}
+    network_mode: none
+  transcription:
+    image: idleforge-audio-asr
+    build:
+      context: .
+      args:
+        CUDA: 'OFF'
+        FAMILIES: crisperwhisper,parakeet_tdt,qwen3_forced_aligner,kokoro_tts
+    restart: unless-stopped
+    network_mode: host
+    cap_drop: [ALL]
+    environment:
+      NVIDIA_VISIBLE_DEVICES: void
+      HOME: /tmp
+    volumes:
+      - ./asr.json:/config.json:ro
+      - ../../../models/audio/stt:/models:ro
+      - ../../../models/audio/tts/Kokoro:/kokoro:ro
+    healthcheck:
+      test: [CMD, curl, -fsS, 'http://127.0.0.1:18190/health']
+      interval: 10s
+      timeout: 5s

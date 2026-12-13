@@ -1,0 +1,28 @@
+services:
+  audio-align:
+    profiles: [audio-tools]
+    image: idleforge-audio-align
+    build: .
+    user: "${PUID:-1000}:${PGID:-1000}"
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:mode=1777
+    volumes:
+      - ../../../inputs:/inputs:ro
+      - ../../../outputs:/outputs
+      - ../../../models/audio/diarization:/models:ro
+  audio-align-models:
+    profiles: [audio-tools]
+    image: idleforge-audio-align
+    user: "${PUID:-1000}:${PGID:-1000}"
+    cap_drop: [ALL]
+    read_only: true
+    entrypoint: [python, /app/download_models.py]
+    volumes:
+      - type: bind
+        source: ../../../models/audio
+        target: /models
+        bind:
+          create_host_path: false

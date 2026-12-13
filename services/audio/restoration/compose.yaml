@@ -1,0 +1,21 @@
+services:
+  audio-restore:
+    profiles: [audio-tools]
+    image: idleforge-audio-restore
+    build: .
+    user: "${PUID:-1000}:${PGID:-1000}"
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:mode=1777
+    environment:
+      HOME: /tmp
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      NVIDIA_VISIBLE_DEVICES: void
+      AUDIO_TRANSCRIPTION_URL: ${AUDIO_TRANSCRIPTION_URL:-http://127.0.0.1:8080/v1/audio/transcriptions}
+    volumes:
+      - ../../../inputs:/inputs:ro
+      - ../../../outputs:/outputs

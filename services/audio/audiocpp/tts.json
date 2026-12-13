@@ -1,0 +1,32 @@
+{
+  "host": "127.0.0.1",
+  "port": 18189,
+  "backend": "cuda",
+  "threads": 6,
+  "voice_dir": "/voices",
+  "lazy_load": true,
+  "max_loaded_models": 1,
+  "idle_unload_ms": 600000,
+  "models": [
+    {
+      "id": "breeze-tts", "family": "breeze_tts", "task": "tts", "mode": "offline",
+      "path": "/models/Breeze/breeze-tts-2-q8_0.gguf"
+    },
+    {
+      "id": "fish-s2", "family": "fish_audio", "task": "tts", "mode": "offline",
+      "path": "/models/FishAudio/fish-audio-s2-pro-q8_0.gguf"
+    },
+    {
+      "id": "index-tts", "family": "index_tts2", "task": "tts", "mode": "offline",
+      "path": "/models/IndexTTS/index-tts2_5-q8_0.gguf"
+    },
+    {
+      "id": "ace-step", "family": "ace_step", "task": "gen", "mode": "offline",
+      "path": "/music/ace-step-1.5-turbo-q8_0.gguf"
+    },
+    {
+      "id": "stable-sfx", "family": "stable_audio", "task": "gen", "mode": "offline",
+      "path": "/effects/stable-audio-3-small-sfx-q8_0.gguf"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "host": "127.0.0.1",
+  "port": 18190,
+  "backend": "cpu",
+  "threads": 8,
+  "lazy_load": true,
+  "max_loaded_models": 4,
+  "idle_unload_ms": 600000,
+  "models": [
+    {
+      "id": "kokoro", "family": "kokoro_tts", "task": "tts", "mode": "offline",
+      "path": "/kokoro/kokoro-82m-multilingual-q8_0.gguf",
+      "default_voice_preset": {"voice_id": "af_heart"}
+    },
+    {
+      "id": "qwen3-align", "family": "qwen3_forced_aligner", "task": "align", "mode": "offline",
+      "path": "/models/Qwen3-ForcedAligner/qwen3-forced-aligner-0.6b-q8_0.gguf"
+    },
+    {
+      "id": "whisper-turbo", "family": "crisperwhisper", "task": "asr", "mode": "offline",
+      "default_request_options": {"return_timestamps": true},
+      "path": "/models/Whisper/whisper-large-v3-turbo-q8_0.gguf"
+    },
+    {
+      "id": "parakeet", "family": "parakeet_tdt", "task": "asr", "mode": "offline",
+      "path": "/models/Parakeet/parakeet-tdt-0.6b-v3-q8_0.gguf"
+    }
+  ]
+}
