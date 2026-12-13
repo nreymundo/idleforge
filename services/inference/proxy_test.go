@@ -27,6 +27,10 @@ func TestGamingDrain(t *testing.T) {
 		backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Write([]byte("start"))
 			w.(http.Flusher).Flush()
+			if r.URL.Path != "/v1/chat/completions" {
+				<-r.Context().Done()
+				return
+			}
 			<-finish
 			w.Write([]byte("end"))
 		}))
@@ -44,9 +48,16 @@ func TestGamingDrain(t *testing.T) {
 			close(released)
 		}()
 		url := "http://" + ln.Addr().String()
+		for _, path := range []string{"/api/logs/stream?after=1", "/api/state/stream"} {
+			feed, err := http.Get(url + path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer feed.Body.Close()
+		}
 		var stream *http.Response
 		if active {
-			stream, err = http.Get(url)
+			stream, err = http.Post(url+"/v1/chat/completions", "application/json", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

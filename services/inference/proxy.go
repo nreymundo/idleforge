@@ -21,9 +21,18 @@ func serve(lease *os.File, target string, transport http.RoundTripper, listeners
 	proxy := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: target})
 	proxy.FlushInterval = -1
 	proxy.Transport = transport
-	server := &http.Server{Handler: proxy, ReadHeaderTimeout: 10 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	server := &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Basalt's dashboard feeds never finish. Only generation should hold the lease.
+		if r.Method == http.MethodGet && (r.URL.Path == "/api/logs/stream" || r.URL.Path == "/api/state/stream") {
+			feed, cancel := context.WithCancel(r.Context())
+			defer cancel()
+			defer context.AfterFunc(ctx, cancel)()
+			r = r.WithContext(feed)
+		}
+		proxy.ServeHTTP(w, r)
+	})}
 	for _, listener := range listeners {
 		go func() {
 			if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
