@@ -1,0 +1,95 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "schedule": ["* 0-5 * * 1"],
+  "prConcurrentLimit": 5,
+  "automerge": false,
+  "dependencyDashboard": { "enabled": true },
+  "enabledManagers": [
+    "github-actions",
+    "dockerfile",
+    "custom.regex"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^services\\/.*Dockerfile$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=github-tags depName=(?<depName>[^\\s]+)\\s+ARG [A-Z_]+_VERSION=(?<currentValue>[\\d.]+)"
+      ],
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>[0-9.]+)$",
+      "versioningTemplate": "loose"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^services\\/.*Dockerfile$/"
+      ],
+      "matchStrings": [
+        "[ '\\t](?<depName>[a-zA-Z0-9_-]+)==(?<currentValue>[0-9.]+(?:\\+[a-z0-9]+)?)"
+      ],
+      "datasourceTemplate": "pypi",
+      "versioningTemplate": "pep440"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/download\\.sh$/"
+      ],
+      "matchStrings": [
+        "(?<depName>curlimages/curl)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker",
+      "currentValueTemplate": "latest"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "matchPackageNames": ["torch", "torchaudio", "torchvision", "nvidia/cuda"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "matchPackageNames": [
+        "torch",
+        "torchvision",
+        "torchaudio"
+      ],
+      "matchFileNames": [
+        "services/visual/comfyui/Dockerfile"
+      ],
+      "registryUrls": [
+        "https://download.pytorch.org/whl/cu130"
+      ],
+      "groupName": "PyTorch cu130"
+    },
+    {
+      "matchPackageNames": [
+        "torch",
+        "torchvision",
+        "torchaudio"
+      ],
+      "matchFileNames": [
+        "services/audio/restoration/Dockerfile"
+      ],
+      "registryUrls": [
+        "https://download.pytorch.org/whl/cpu"
+      ],
+      "groupName": "PyTorch cpu"
+    },
+    {
+      "matchPackageNames": [
+        "nvidia/cuda"
+      ],
+      "groupName": "CUDA images"
+    }
+  ]
+}
