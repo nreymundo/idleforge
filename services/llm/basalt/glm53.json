@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "models": [{
+    "model": "/models/glm53/glm53.basalt",
+    "alias": "glm53",
+    "gpu": 0,
+    "max-context": 32768
+  }],
+  "server": {"port": 8080}
+}

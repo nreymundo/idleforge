@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "models": [{
+    "model": "/models/Qwen/Qwen3.8-FN-UD-IQ4_XS.basalt",
+    "alias": "qwen38-flash",
+    "gpu": 0,
+    "max-context": 32768
+  }],
+  "server": {"port": 8080}
+}

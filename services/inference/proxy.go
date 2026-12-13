@@ -1,0 +1,78 @@
+// One HTTP server per GPU lease. Shutdown closes idle keep-alives and
+// listeners, but waits for admitted requests, including streaming responses.
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+)
+
+func serve(lease *os.File, target string, transport http.RoundTripper, listeners ...net.Listener) {
+	proxy := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: target})
+	proxy.FlushInterval = -1
+	proxy.Transport = transport
+	server := &http.Server{Handler: proxy, ReadHeaderTimeout: 10 * time.Second}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	for _, listener := range listeners {
+		go func() {
+			if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+				log.Print(err)
+				stop()
+			}
+		}()
+	}
+	go func() {
+		// Drain on the manager's D byte or loss of the control connection.
+		var command [1]byte
+		lease.Read(command[:])
+		stop()
+	}()
+	<-ctx.Done()
+	if err := server.Shutdown(context.Background()); err != nil {
+		log.Print(err)
+	}
+	lease.Close()
+}
+
+func main() {
+	if len(os.Args) == 2 && os.Args[1] == "gateway" {
+		runGateway()
+		return
+	}
+	fd, err := strconv.Atoi(os.Args[1])
+	if err != nil {
+		log.Fatal(err)
+	}
+	ports := []string{os.Args[2]}
+	if os.Args[3] == "18188" {
+		// HEISS reads metadata and opens progress sockets without waking a model.
+		ports = append(ports, "18188")
+	}
+	if os.Args[3] == "18081" {
+		// Basalt UI access must not wake or switch models.
+		ports = append(ports, "18082")
+	}
+	var listeners []net.Listener
+	for _, port := range ports {
+		listener, err := net.Listen("tcp4", "127.0.0.1:"+port)
+		if err != nil {
+			log.Fatal(err)
+		}
+		listeners = append(listeners, listener)
+	}
+	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", "/transport/backend")
+	}}
+	serve(os.NewFile(uintptr(fd), "lease"), "127.0.0.1:"+os.Args[3], transport, listeners...)
+}
