@@ -101,10 +101,10 @@
       "license": null
     },
     {
-      "path": "llm/basalt/Qwen/Qwen4-35B-A3B-NVFP4.basalt",
-      "bytes": 34384266513,
-      "url": "https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/resolve/fde27ca96fb02865c677d689a453ae23e826ddfb/Qwen4-35B-A3B-NVFP4.basalt",
-      "sha256": "09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0",
+      "path": "llm/basalt/Qwen/Qwen4-35B-A3B-OpenUncensored-Calib-NVFP4-DFlash2.basalt",
+      "bytes": 46176596039,
+      "url": "https://huggingface.co/sandpies/Qwen4-35B-A3B-OpenUncensored-Calib-NVFP4-Basalt/resolve/97e566ab167c1be88b283f49664120a2bf679214/Qwen4-35B-A3B-OpenUncensored-Calib-NVFP4-DFlash2.basalt",
+      "sha256": "358456a9bc6faefccde5e5960e18e64a7181feb7c03f0550b258bdb82480f3c9",
       "license": "apache-2.0"
     },
     {

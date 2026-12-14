@@ -1,7 +1,7 @@
 {
   "version": 2,
   "models": [{
-    "model": "/models/Qwen/Qwen4-35B-A3B-NVFP4.basalt",
+    "model": "/models/Qwen/Qwen4-35B-A3B-OpenUncensored-Calib-NVFP4-DFlash2.basalt",
     "alias": "qwen4",
     "gpu": 0,
     "kv": "int8",
