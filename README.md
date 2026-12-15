@@ -38,6 +38,14 @@ Open WebUI runs alongside HEISS at http://127.0.0.1:3000 in single-user mode wit
 
 Set `SEARXNG_QUERY_URL` in the private root `.env` to the cluster HTTPS endpoint ending in `/search` (JSON results required), then run `./idleforge start`. Leaving it blank disables web search. Environment settings take precedence over saved admin configuration. Keep rendered Compose output and search logs private.
 
+## Unified API
+
+For Hermes and other agents, use the [Idleforge skill](docs/skills/idleforge/SKILL.md). Add the absolute path to this checkout's `docs/skills` directory to Hermes' `skills.external_dirs` list. Use a stable checkout visible inside Hermes so updates travel with the repository. Other skill loaders can use the `idleforge` directory directly.
+
+Run `./idleforge setup` before upgrading to create the API database directory. Rebuild and restart only after active jobs finish. The existing loopback address serves `/v1` for OpenAI clients and `/idleforge/v1` for model lifecycle, workflows, voices, jobs and artifacts. See [API usage and Hermes configuration](docs/media-api-spec.md) and `/docs` for the live schema. `./idleforge api models` lists the catalog without requesting a GPU lease.
+
+Set `IDLEFORGE_API_KEYS` before enabling LAN access: an empty setting gives every reachable API client the same local administrator permissions. Keys do not secure separate UI hosts or internal loopback ports.
+
 ## Configuration
 
 Setup creates directories and a private `.env` from [.env.example](.env.example) without replacing existing settings. Keep local overrides under `local/`.

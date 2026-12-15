@@ -1,267 +1,64 @@
-# Media API — implementation spec
+# Idleforge API
 
-Status: design agreed 2026-12-15, nothing implemented yet. This file is the
-contract; implement against it and it stays true.
+Use `http://127.0.0.1:8080/v1` as the OpenAI base URL. Use `/idleforge/v1` on the same origin for local operations. The live schema is at `/openapi.json`, interactive reference at `/docs`. The existing `/health` checks the router; the API container has its own loopback health probe. The router and API use internal loopback ports 18079 and 18191 respectively. Do not publish those ports. Discovery does not load models.
 
-## 1. Purpose
+## Upgrade and access
 
-One HTTP API over the local inference stack covering:
+Run `./idleforge setup` to create `data/api`. When the stack is idle, rebuild the changed services (`docker compose build api llama-swap` and any enabled audio tools), then `./idleforge start`. Only run one checkout. Back up `data` and `outputs` together with writers stopped.
 
-- image generation, addressable by registry model **or** by saved ComfyUI
-  workflow with parameter overrides,
-- speech generation (regular TTS),
-- a voice designer: describe or clone a voice, save it into the shared voice
-  library, reuse it by name in later calls.
+The default is a trusted single-user workstation. **Without `IDLEFORGE_API_KEYS` all API clients are the same administrator.** Before enabling LAN, set this variable in the private root `.env` to a single-quoted JSON object mapping distinct random bearer keys (at least 24 printable non-space ASCII characters each) to arrays of scopes. Generate keys with `openssl rand -hex 32`. Set `IDLEFORGE_CLIENT_KEY` to a key with `read` and `inference` for Open WebUI and the CLI. Keep rendered Compose and credentials private. API keys do not secure separate application hosts, local users or internal listeners. Restrict all LAN hosts to trusted clients. Set `IDLEFORGE_PUBLIC_URL` to the reachable API origin, without `/v1`, for remote artifact URLs.
 
-OpenAI-compatible endpoint shapes wherever they already exist
-(`/v1/images/generations`, `/v1/audio/speech`), plus three idleforge-native
-additions: a derived model registry, jobs with lease semantics, and a
-persistent voice library.
+- `read`: discovery, status and own voices. `inference`: synchronous generation including voice creation and access to staged reference recordings. Use only recordings you have permission to use.
+- `jobs`: own job status, queue, events and cancellation. Submission also requires `inference`.
+- `artifacts`: list, inspect and download own results. Include the bearer key on downloads. Use inline images for clients that cannot send it.
+- `models:manage`: warm and release models. `admin`: all scopes. Ownership follows the key, so rotating keys changes access to existing data. The voice library, job payloads and results are private persistent data. No automatic deletion.
 
-### Non-goals
+## Hermes
 
-- Not a new wire protocol, and not a rewrite of heiss, open-webui,
-  llama-swap or ComfyUI. Those stay as they are; UIs may point at this API
-  later.
-- No auth in phase 1 (LAN-only via caddy).
-- Music/SFX (`ace-step`, `stable-sfx`) appear in the registry but get no
-  dedicated endpoint before phase 5.
+Set a custom OpenAI endpoint for chat with model `qwen4` or its alias `fast`. For the installed Hermes OpenAI image and speech providers, merge these fields into the corresponding private configuration sections. Set `IDLEFORGE_CLIENT_KEY` and `VOICE_TOOLS_OPENAI_KEY` in Hermes' environment; SDK clients need a nonempty value even in unkeyed mode. Do not reuse a cloud key. Set the image model selector to the custom slug `flux2-klein-9b` rather than a GPT Image quality tier.
 
-## 2. Current state (verified live, 2026-12-15)
-
-| Fact | Evidence |
-|---|---|
-| Regular TTS works through the router, CPU class | `POST 18080/v1/audio/speech` `{model: kokoro, voice: af_heart}` → 200, 163244-byte WAVE 24 kHz mono, no lease, seconds |
-| GPU speech + voice design works through the router | `{model: breeze-tts, instruct: "A warm female narrator…"}` → 200, 207404 bytes, 19.7 s end to end incl. lease |
-| audio.cpp server publishes an OpenAPI contract | `GET 18190/openapi.json` → "audio.cpp Server API 1.0.0"; routes include `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/audio/alignments`, `/v1/audio/voices`, `/v1/models` + load/unload, `/v1/recipes/run`, `/v1/tasks/run`, `/v1/ui/*` |
-| `SpeechRequest` is already rich | `model, input, voice` (preset \| shared-library name \| native ID), `voice_ref`, `reference_text`, `instruct`, `instructions`, `speed`, `speaking_rate`, `seed`, `stream`, `stream_format` (sse\|audio), `response_format` (wav\|json\|b64_json\|pcm), `busy_timeout_ms` |
-| Voice design is an engine feature | BreezeTTS 2 tasks are `tts`, `clon`, `vdes`; design = `instruct` option on the tts task (docs/models/breeze_tts.md) |
-| Voice library exists but is empty | `GET 18190/v1/audio/voices` → `{"voices": []}`; `data/audio/voices/` empty; mounted as `/voices` **only in the GPU speech container** |
-| Multi-model recipes registered | `any-tts` (TTS + Tone Color VC clone), `cross-language-dubbing`, `speaking-avatar` |
-| Images have no HTTP surface | gateway `8080/comfyui` + `scripts/generate-visual.py` + `compare_*` graph builders; 9 model slugs; CLI only |
-| LAN API host exists | caddy `@api` site → `127.0.0.1:8080`; `outputs/{images,audio,text,video}` all present |
-| No media API anywhere | repo grep: only consumer of `/v1/models` is the README |
-| Port 18191 free | `ss -ltn` |
-
-## 3. Design principles
-
-1. **OpenAI-compatible shapes** where they exist, so existing clients
-   (open-webui, agents, scripts) work unchanged.
-2. **Registry derived, never hand-duplicated** — one menu, sourced from the
-   comparison harnesses, the router config and `manifests/models.json`.
-3. **Latency classes stated honestly**: `warm` (CPU speech service, no
-   lease, seconds) vs `leased` (GPU: images, breeze/fish/index, music —
-   wake + eviction, one slot per group).
-4. **Sync for seconds, jobs for minutes.** TTS stays synchronous bytes;
-   slow things (SDXL, z-image-base, music, voice design) get a job id.
-5. **Voice is an addressable asset**: design or clone → save to the library
-   → reuse by name. This is what turns the designer from a one-shot into a
-   feature.
-6. **The service talks to the router, gateway and audiocpp only** — never to
-   containers directly — so manager lease, drain and idle-unload semantics
-   apply unchanged.
-
-## 4. Service
-
-- Location: `services/interfaces/media-api`, one compose service like every
-  other; image `idleforge-media-api`.
-- Runtime: Python 3.14, **stdlib only** (`http.server` + threading). No pip
-  dependencies, matching the repo's no-Python-dependency ethos.
-- Port **18191**. Healthcheck `GET /health` (report service health, never
-  wake inference from it).
-- Bundled `openapi.json` contract served at `/openapi.json` (audio.cpp
-  pattern), regenerated by hand when endpoints change.
-- Data dir: `data/media-api/` (`jobs.json`, run logs). Mounts: `outputs/`
-  (read/write), `data/audio/voices` (read/write — the library),
-  `workflows/comfyui` (read), `models/` (read, for registry validation).
-- Caddy: route under the existing `@api` host or a new subdomain — open
-  question OQ1. One Caddyfile block either way.
-- Commit convention: author `Nicolas Reymundo <nreymundo@users.noreply.github.com>`.
-
-## 5. API surface
-
-### 5.1 `GET /v1/models?kind=image|speech|music|sfx|all`
-
-Serves the registry (§6). Response:
-
-```json
-{"object": "list", "data": [
-  {"id": "flux2-klein-9b", "kind": "image", "backend": "comfyui",
-   "latency": "leased", "requires_reference": false,
-   "defaults": {"steps": 4}, "description": "FLUX.2 Klein 9B"}
-]}
+```yaml
+image_gen:
+  provider: openai
+  openai:
+    base_url: http://127.0.0.1:8080/v1
+    key_env: IDLEFORGE_CLIENT_KEY
+tts:
+  provider: openai
+  openai:
+    base_url: http://127.0.0.1:8080/v1
+    model: kokoro
+    voice: af_heart
 ```
 
-### 5.2 `POST /v1/images/generations`
+Use a client timeout long enough for cold starts. Standard providers don't automatically discover native tools. Give a trusted agent access to the following CLI commands from the Idleforge checkout, or use the same paths via HTTP with `Authorization: Bearer ...`. Never grant unrestricted shell access just for inference.
 
-Request: `{model | workflow, prompt, seed?, size?, n?, reference?, params?, wait?}`
-
-- `model`: registry slug → the existing graph builders
-  (`compare_flux` / `compare_qwen` / `compare_sdxl` / `bench-visual`).
-- `workflow`: name of a graph under `workflows/comfyui/` (mounted into
-  ComfyUI at `/user/default/workflows`). `params` patches the graph:
-  prompt node text, `EmptyLatentImage` width/height, seed. Exactly one of
-  `model` / `workflow`.
-- `wait`: `"fail"` (default; backend busy → 409 with queue position) or
-  `"queue"` (manager drain order).
-- Sync response when the generation is expected fast (distilled/efficient
-  models): OpenAI images shape plus idleforge fields —
-  `{created, data: [{path, url, seed, seconds}]}`.
-- Async (slow models, or `wait: queue` overflow): `202 {job: id}`, poll §5.6.
-- Output convention: `outputs/images/<slug-or-workflow>-<seed>-<ts>/…png`
-  (matches the `generate/` SaveImage-prefix convention).
-
-### 5.3 `POST /v1/audio/speech`
-
-Passthrough to router/audiocpp using the `SpeechRequest` schema as-is
-(model, input, voice | instruct | voice_ref+reference_text, speed, seed,
-stream, response_format, busy_timeout_ms). Additions:
-
-- `save: true` → also write `outputs/audio/<voice-or-tts>-<ts>.wav` and
-  return the record `{path, url}` alongside (or instead of) bytes when
-  `response_format: json`.
-- `stream` (`sse` | `audio`) passes through untouched.
-- Default behaviour stays byte-for-byte OpenAI-compatible so the router
-  tests in §2 keep passing through this endpoint.
-
-### 5.4 `GET /v1/audio/voices`
-
-Library listing. Passthrough to the speech service when it is up; otherwise
-list `data/audio/voices/` directly (the directory is the source of truth —
-the library survives GPU eviction and restarts).
-
-### 5.5 `POST /v1/audio/voices` — voice designer
-
-Request: `{name, description, preview_text?}`
-
-Flow: design via breeze-tts (`tts` task + `instruct = description`) on the
-GPU speech lease → preview WAV → save `data/audio/voices/<name>.wav` plus a
-sidecar JSON (description, model, seed, date) → respond
-`{voice: name, preview: {path, url}}`. Async job by default (202), since it
-is leased GPU work.
-
-`POST /v1/audio/voices/clone`: `{name, reference, transcript, model?}` →
-fish-s2 / index-tts clone with reference audio + transcript → same save
-path. `reference` is a server-local path (staged via audio.cpp
-`/v1/ui/upload` or placed under `inputs/`).
-
-Constraint to document in the menu: library voices resolve on **GPU speech
-models only**; kokoro (CPU) uses its own `af_*` presets and cannot address
-library voices.
-
-### 5.6 `GET /v1/jobs/{id}`, `GET /v1/jobs`
-
-Job states: `queued | warming | running | succeeded | failed | cancelled`.
-Each record: kind, model/workflow, echoed request, timings split into wake
-and inference (the AGENTS.md reporting rule), lease events, output paths.
-Persisted to `data/media-api/jobs.json` — restart-safe.
-
-### 5.7 `GET /v1/recipes`
-
-Passthrough of the audio.cpp recipe list (informational; running recipes is
-phase 5+).
-
-## 6. Registry
-
-Single module, the one menu everything reads:
-`services/interfaces/media-api/registry.py`. `scripts/generate-visual.py`
-refactors to import it (same sys.path/runpy pattern the comparison scripts
-already use), so CLI and API can never drift.
-
-Sources of truth, in order:
-
-1. `scripts/compare_*.py` MODELS dicts + `bench-visual.py` graphs →
-   image slugs (flux2-dev, flux2-klein-4b, flux2-klein-9b, illustrious-xl,
-   juggernaut-xl, qwen-image, qwen-edit, z-image-base, z-image-turbo).
-2. `services/inference/config.yaml` backends → speech slugs (kokoro,
-   breeze-tts, fish-s2, index-tts) and music/sfx (ace-step, stable-sfx)
-   with backend, lease and latency class.
-3. `manifests/models.json` → file-presence validation.
-4. `workflows/comfyui/*.json` → workflow names, listed at runtime.
-
-Entry schema:
-
-```json
-{"id": "…", "kind": "image|speech|music|sfx",
- "backend": "comfyui|audiocpp-gpu|audiocpp-cpu|router",
- "latency": "warm|leased", "requires_reference": false,
- "defaults": {}, "files": [], "description": "…"}
+```sh
+./idleforge api status
+./idleforge api 'models?kind=image&installed=true'
+./idleforge api models/qwen4/load --json '{}'
+./idleforge api models/qwen4/unload --json '{}'
+./idleforge api /v1/audio/speech --json '{"model":"kokoro","voice":"af_heart","input":"Hello","response_format":"wav"}' > hello.wav
+./idleforge api /v1/images/generations --json '{"model":"flux2-klein-9b","prompt":"Snow in a pine forest","seed":42,"response_format":"url"}'
+./idleforge api jobs --json '{"kind":"image","payload":{"model":"z-image-base","prompt":"Snow in a pine forest"}}'
+./idleforge api jobs/JOB_ID
+./idleforge api artifacts/ARTIFACT_ID/content > result.png
 ```
 
-Self-check command (`./idleforge models --menu` or a module entry point)
-validates that every graph builder imports and every declared file exists;
-wire it into `./idleforge audit`.
+## OpenAI routes
 
-## 7. Jobs and lease semantics
+- `GET /v1/models` and `/v1/models/{id}` return model objects, including configured but missing weights. Optional `kind` filter. Check `installed` before selecting a model.
+- `POST /v1/chat/completions`, `/v1/completions`, `/v1/responses`: forwarded to the configured router, including streaming and backend-supported tool calls. Responses support depends on the selected backend; no server-side conversation store. `/v1/embeddings` and `/v1/audio/translations` are passthrough routes, not supported by the stock backends.
+- `POST /v1/audio/transcriptions`: multipart `file` and `model`. `/v1/audio/speech`: JSON; MP3 by default for ordinary requests, plus Opus, FLAC, AAC, WAV and PCM. Use WAV or PCM for native streaming. `save:true` persists WAV; add `response_format:json` for artifact metadata. Custom saved voices require a GPU speech model.
+- `POST /v1/images/generations`: prompt, model, optional seed, size, `n` (1-4), `params.steps`. Returns completed `data` with inline `b64_json` by default, or explicit `response_format:url`. `/v1/images/edits` accepts one multipart `image` and prompt; use a reference-capable model. No masks or variations. Unsupported OpenAI products are not emulated.
 
-- One lease slot per group. The service serialises per backend and reports
-  queue position (router queue / manager status) on 409s and job records.
-- `busy_timeout_ms` per the audio.cpp convention; `wait: fail|queue` per
-  §5.2.
-- Lease events are recorded per job so reports always distinguish wake from
-  inference (never report a cold start as generation time).
-- Batch (phase 5): `POST /v1/batches {kind, jobs: […]}` holds **one lease**
-  for the whole list — the compare-visual pattern as an endpoint — and
-  writes a `results.json` per batch under `outputs/`.
+## Native operations
 
-## 8. Outputs and naming
+Paths below are relative to `/idleforge/v1`.
 
-- Images: `outputs/images/<slug-or-workflow>-<seed>-<ts>/…png`.
-- Audio: `outputs/audio/<voice-or-tts>-<ts>.wav`.
-- Jobs: `data/media-api/jobs.json`.
-- Every response carries both the repo-relative `path` and a served `url`
-  (gateway static or caddy), so UIs and chat clients can embed results.
-
-## 9. Build phases and acceptance criteria
-
-Each phase is small commits against a working stack; every acceptance check
-exercises **actual inference**, not just config (AGENTS.md rule).
-
-1. **Registry + `GET /v1/models` + `/health`.**
-   Accept: menu lists the 9 image slugs, 4 speech slugs and 2 music/sfx
-   slugs with correct backend/latency; file-presence check passes;
-   `generate-visual.py --help` shows the identical menu after refactor.
-2. **`POST /v1/images/generations` (sync) + workflow selection.**
-   Accept: `{model: flux2-klein-9b, seed: 42}` reproduces the
-   `generate-visual.py` result; workflow
-   `"02 - Photorealistic Generation"` with a `params` override renders;
-   busy backend → 409 with queue position.
-3. **Speech passthrough + voices list + save.**
-   Accept: kokoro and breeze-tts+instruct succeed through the API exactly
-   as the §2 router tests did; `save: true` writes `outputs/audio`;
-   `stream: sse` passes through.
-4. **Voice designer: design + clone + library persistence.**
-   Accept: `POST /v1/audio/voices {name: "panzer", description: …}` returns
-   a preview and writes `data/audio/voices/panzer.wav` + sidecar; a later
-   `{voice: "panzer"}` speech call resolves it; the listing shows it; it
-   survives a GPU eviction.
-5. **Jobs, async, batches, restart-safety.**
-   Accept: a slow generation (z-image-base 25 steps, or ace-step music)
-   returns 202 + job id; polling reaches `succeeded` with paths; a service
-   restart loses nothing (`jobs.json`); one batch holds one lease.
-6. **Caddy route + docs.**
-   Accept: LAN `curl` through the api host works; README and
-   `docs/publication.md` conventions updated; `./idleforge audit` clean.
-
-## 10. Open questions (Nico)
-
-- **OQ1** Caddy wiring: path under the existing `@api` host, or a new
-  `media.<domain>` subdomain?
-- **OQ2** open-webui integration (image gen inside chat) — phase 6+, or
-  never?
-- **OQ3** Job retention: prune `jobs.json` by age, or keep forever?
-- **OQ4** Batch endpoint needed before phase 5, or is it speculative?
-- **OQ5** LAN auth token, or stay open on the LAN like everything else?
-
-## 11. Evidence log (2026-12-15)
-
-- kokoro TTS: `curl 18080/v1/audio/speech` → HTTP 200, 163244 bytes,
-  WAVE 24 kHz mono, no lease.
-- breeze-tts + instruct: → HTTP 200, 207404 bytes, 19.72 s total.
-- flux2-klein-9b via gateway: 15.31 s,
-  `outputs/images/generate/flux2-klein-9b-42_00001_.png`.
-- audio.cpp OpenAPI: 30 routes (Server API 1.0.0), incl. `/v1/audio/voices`
-  and `/v1/recipes/run`.
-- `GET /v1/audio/voices` → `{"voices": []}`; recipes: `any-tts`,
-  `cross-language-dubbing`, `speaking-avatar`.
-- `ss -ltn`: 18191 free at design time.
+- `GET status`, `resources`, `backends`, `capabilities`, `models`, `models/{id}`, `models/{id}/capabilities`. File presence is not a hash check. GPU admission and router readiness do not imply a specific checkpoint is resident.
+- `POST models/{id}/load` warms the route, not lazy image/audio weights. `POST models/{id}/unload` releases audio weights or requests graceful lease drain. Releasing a ComfyUI model affects the **shared** backend; queued backend work finishes before shutdown. New work can bring the backend back. No forced unload API. CPU speech remains independent of the gaming guard.
+- `GET workflows`, `workflows/{slug}/schema`, `POST workflows/{slug}/run`. Save reviewed API-format descriptors in `workflows/comfyui/<slug>.json` with `reviewed: true`, a `graph` object and `parameters` mapping names to e.g. `{"kind":"prompt","node":"3","input":"text"}`. Supported kinds: prompt, seed, width, height, steps. Use `params` for named overrides. Raw UI exports and arbitrary client graphs are not executable.
+- `GET voices`, `voices/{name}`, `POST voices/design` with `name, description, preview_text?`, `POST voices/clone` with `name, reference, transcript, model?`. Stage WAV references under `inputs/audio` and pass e.g. `audio/sample.wav`. Names cannot overwrite existing voices. For speech, use the resulting name as `voice`.
+- `POST audio/music`, `audio/sfx` with `prompt, duration_seconds?, seed?`; `audio/alignments` with multipart WAV and text; `GET recipes`, `POST recipes/run` with `recipe, models, request`.
+- `POST jobs` accepts `{kind,payload}` and optional `Idempotency-Key`. Kinds: `image`, `workflow`, `voice.design`, `voice.clone`, `audio.music`, `audio.sfx`, `audio.align`, `recipe.run`. Workflow payloads include `workflow`; alignment jobs use `audio_base64`. `GET jobs`, `jobs/{id}`, `jobs/{id}/events`, `queue`; `DELETE jobs/{id}` cancels queued jobs only. Queued work survives restarts; interrupted running jobs fail without replay. Check outputs before retrying. `GET artifacts`, `artifacts/{id}`, `artifacts/{id}/content` retrieve saved results.

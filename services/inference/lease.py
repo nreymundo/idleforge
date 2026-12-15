@@ -47,4 +47,5 @@ with socket.socket(socket.AF_UNIX) as lease:
     if status != b'1':
         sys.exit('Backend unavailable; see manager logs')
     os.set_inheritable(lease.fileno(), True)
+    os.environ['LEASE_MODEL'] = sys.argv[1]
     os.execl('/gpu-proxy', 'gpu-proxy', str(lease.fileno()), str(int(sys.argv[2])), str(port))

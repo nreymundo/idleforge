@@ -23,6 +23,9 @@ func (l watchedListener) Close() error {
 
 func TestGamingDrain(t *testing.T) {
 	for _, active := range []bool{false, true} {
+		if active {
+			t.Setenv("LEASE_MODEL", "test-drain")
+		}
 		finish := make(chan struct{})
 		backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Write([]byte("start"))
@@ -62,7 +65,15 @@ func TestGamingDrain(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		manager.Write([]byte("D"))
+		if active {
+			control, err := net.Dial("unix", "/tmp/release-test-drain")
+			if err != nil {
+				t.Fatal(err)
+			}
+			control.Close()
+		} else {
+			manager.Write([]byte("D"))
+		}
 		<-closed
 		if _, err := http.Get(url); err == nil {
 			t.Fatal("accepted work after drain")

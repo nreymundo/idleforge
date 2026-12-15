@@ -9,10 +9,10 @@ _CONFIG = {
 }
 
 
-def graph(slug, prompt, seed, prefix, reference=None):
+def graph(slug, prompt, seed, prefix, reference=None, *, width=1024, height=1024, steps=None):
     if reference is not None:
         raise ValueError(f"{slug} is configured for text-to-image only")
-    unet_name, clip_name, steps, guidance = _CONFIG[slug]
+    unet_name, clip_name, default_steps, guidance = _CONFIG[slug]
     nodes = {}
 
     def add(kind, **inputs):
@@ -20,14 +20,14 @@ def graph(slug, prompt, seed, prefix, reference=None):
         nodes[node_id] = {"class_type": kind, "inputs": inputs}
         return [node_id, 0]
 
-    dimensions = {"width": 1024, "height": 1024}
+    dimensions = {"width": width, "height": height}
     model = add("UNETLoader", unet_name=unet_name, weight_dtype="default")
     clip = add("CLIPLoader", clip_name=clip_name, type="flux2")
     positive = add("CLIPTextEncode", clip=clip, text=prompt)
     if guidance is not None:
         positive = add("FluxGuidance", conditioning=positive, guidance=guidance)
     latent = add("EmptyFlux2LatentImage", **dimensions, batch_size=1)
-    sigmas = add("Flux2Scheduler", **dimensions, steps=steps)
+    sigmas = add("Flux2Scheduler", **dimensions, steps=default_steps if steps is None else steps)
     samples = add(
         "SamplerCustomAdvanced",
         noise=add("RandomNoise", noise_seed=seed),

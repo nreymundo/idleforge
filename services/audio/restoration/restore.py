@@ -110,7 +110,7 @@ def segment(source: Path, target: Path, threshold: float, max_seconds: float) ->
 
 
 def request_transcription(source: Path) -> dict:
-    url = os.environ.get('AUDIO_TRANSCRIPTION_URL', 'http://127.0.0.1:8080/v1/audio/transcriptions')
+    url = os.environ.get('AUDIO_TRANSCRIPTION_URL', 'http://127.0.0.1:18079/v1/audio/transcriptions')
     quoted = str(source).replace('\\', '\\\\').replace('"', '\\"')
     result = subprocess.run(['curl', '--fail', '--silent', '--show-error', '--connect-timeout', '10',
                              '--max-time', '600', '--form-string', 'model=parakeet',

@@ -6,13 +6,10 @@ from pathlib import Path
 import runpy
 import shutil
 
-import compare_flux
-import compare_qwen
-import compare_sdxl
+from visual import BASE, NAMES as MODEL_NAMES, api, graph as model_graph
 
 HERE = Path(__file__).resolve().parent
 BENCH = runpy.run_path(str(HERE / 'bench-visual.py'))
-BASE = 'http://127.0.0.1:8080/comfyui'
 PERSON = ('Mara, a 42-year-old woman with olive skin, freckles, hazel eyes, a short curly copper bob, '
           'round teal glasses, and a mustard yellow jacket')
 CASES = {
@@ -31,30 +28,12 @@ EDITS = {
     'Identity edit': 'Place this same person reading a book in a sunny greenhouse, waist up, looking toward camera. Preserve face, hair, glasses and clothing.',
 }
 LOCAL = {'klein4': 'FLUX.2 Klein 4B', 'turbo': 'Z-Image Turbo', 'z-base': 'Z-Image Base'}
-EXTERNAL = {key: module for module in (compare_flux, compare_qwen, compare_sdxl) for key in module.MODELS}
-NAMES = LOCAL | {key: mod.MODELS[key] for key, mod in EXTERNAL.items()}
+ALIASES = {'klein4': 'flux2-klein-4b', 'turbo': 'z-image-turbo', 'z-base': 'z-image-base'}
+NAMES = LOCAL | {key: name for key, name in MODEL_NAMES.items() if key not in ALIASES.values()}
 
 
 def graph(key, prompt, seed, prefix, reference):
-    if key in EXTERNAL:
-        return EXTERNAL[key].graph(key, prompt, seed, prefix, reference)
-    nodes = BENCH['workflow'](key == 'klein4', seed, prefix)
-    inputs = {n['class_type']: n['inputs'] for n in nodes.values()}
-    inputs['CLIPTextEncode']['text'] = prompt
-    if key == 'z-base':
-        inputs['UNETLoader']['unet_name'] = 'z_image_bf16.safetensors'
-        inputs['KSampler'].update(steps=25, cfg=4.0, sampler_name='res_multistep')
-        negative = next(n for n in nodes.values() if n['class_type'] == 'ConditioningZeroOut')
-        negative.update(class_type='CLIPTextEncode', inputs={'clip': inputs['CLIPTextEncode']['clip'], 'text': ''})
-    if reference:
-        def add(kind, **values):
-            idx = str(len(nodes) + 1)
-            nodes[idx] = {'class_type': kind, 'inputs': values}
-            return [idx, 0]
-        latent = add('VAEEncode', pixels=add('LoadImage', image=reference), vae=inputs['VAEDecode']['vae'])
-        guide = inputs['BasicGuider']
-        guide['conditioning'] = add('ReferenceLatent', conditioning=guide['conditioning'], latent=latent)
-    return nodes
+    return model_graph(ALIASES.get(key, key), prompt, seed, prefix, reference)
 
 
 def main():
@@ -89,7 +68,7 @@ def main():
                 for target in [Path('inputs/images') / reference, root / reference]:
                     if not target.exists():
                         shutil.copyfile(source, target)
-            BENCH['api'](BASE, '/system_stats', timeout=200)
+            api(BASE, '/system_stats', timeout=200)
             nodes = graph(key, text, seed, f'{args.run}/{key}/{i:02}', reference)
             seconds, _, (vram, ram), image = BENCH['benchmark'](BASE, '0', nodes, 900)
             path = Path('outputs/images', image['subfolder'], image['filename']).relative_to(root)

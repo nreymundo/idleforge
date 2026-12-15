@@ -23,6 +23,23 @@ func serve(lease *os.File, target string, transport http.RoundTripper, listeners
 	proxy.Transport = transport
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	// A release request closes admission exactly like the manager's drain byte.
+	// The model-specific socket lives only in the router container's /tmp.
+	if model := os.Getenv("LEASE_MODEL"); model != "" {
+		path := "/tmp/release-" + model
+		os.Remove(path)
+		control, err := net.Listen("unix", path)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer control.Close()
+		go func() {
+			if conn, err := control.Accept(); err == nil {
+				stop()
+				conn.Close()
+			}
+		}()
+	}
 	server := &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Basalt's dashboard feeds never finish. Only generation should hold the lease.
 		if r.Method == http.MethodGet && (r.URL.Path == "/api/logs/stream" || r.URL.Path == "/api/state/stream") {

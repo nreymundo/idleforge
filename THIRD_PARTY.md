@@ -1,5 +1,9 @@
 # Third-party terms
 
+The API uses the Debian FFmpeg executable for compressed audio. Preserve its packaging notices and comply with the [FFmpeg licensing terms](https://ffmpeg.org/legal.html) for the actual build if redistributing the image.
+
+The API image installs FastAPI and PyYAML (MIT), Uvicorn and HTTPX (BSD-3-Clause), and python-multipart (Apache-2.0). See the [dependency inventory](manifests/provenance.json); preserve package notices when redistributing images.
+
 The GPU lease proxy includes the Go runtime and standard library under the [Go BSD license](https://go.dev/LICENSE). The router image includes the license at `/usr/share/licenses/gpu-proxy/LICENSE`.
 
 The [MIT License](LICENSE) covers original project code, not third-party code, models, graphs or assets. The [provenance inventory](manifests/provenance.json) links to the licenses of the upstream versions reviewed. Recheck it when upgrading.

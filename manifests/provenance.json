@@ -2,6 +2,12 @@
   "schema_version": 1,
   "scope": "Application source and direct runtime references, the HEISS patch, and workflow publication decisions. This is not a dependency SBOM, a grant of rights, or a model-weight license inventory.",
   "applications": [
+    {"name":"FFmpeg","reference":"Debian system package","license":"build-dependent (GPL/LGPL)","evidence":"https://ffmpeg.org/legal.html","used_by":"services/interfaces/api/Dockerfile"},
+    {"name":"FastAPI","reference":"0.128.0","license":"MIT","evidence":"https://pypi.org/project/fastapi/0.128.0/","used_by":"services/interfaces/api/requirements.txt"},
+    {"name":"uvicorn","reference":"0.40.0","license":"BSD-3-Clause","evidence":"https://pypi.org/project/uvicorn/0.40.0/","used_by":"services/interfaces/api/requirements.txt"},
+    {"name":"HTTPX","reference":"0.28.1","license":"BSD-3-Clause","evidence":"https://pypi.org/project/httpx/0.28.1/","used_by":"services/interfaces/api/requirements.txt"},
+    {"name":"PyYAML","reference":"6.0.3","license":"MIT","evidence":"https://pypi.org/project/PyYAML/6.0.3/","used_by":"services/interfaces/api/requirements.txt"},
+    {"name":"python-multipart","reference":"0.0.26","license":"Apache-2.0","evidence":"https://pypi.org/project/python-multipart/0.0.26/","used_by":"services/interfaces/api/requirements.txt"},
     {"name": "Open WebUI", "reference": "v0.14.0-slim", "license": "Open WebUI License", "evidence": "https://github.com/open-webui/open-webui/blob/v0.14.0/LICENSE", "used_by": "services/llm/open-webui/compose.yaml"},
     {"name": "Go", "reference": "1.26-alpine", "license": "BSD-3-Clause", "evidence": "https://go.dev/LICENSE", "used_by": "services/inference/Dockerfile"},
     {"name": "Caddy", "reference": "v2.11.9", "license": "Apache-2.0", "evidence": "https://github.com/caddyserver/caddy/blob/v2.11.9/LICENSE", "used_by": "services/common/caddy/Dockerfile"},
