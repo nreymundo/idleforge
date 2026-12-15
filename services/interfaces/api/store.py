@@ -3,6 +3,7 @@ import json
 import logging
 import mimetypes
 import os
+import shutil
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -348,7 +349,25 @@ def _artifact_view(row) -> dict:
 
 def artifact(owner: str, path: Path, *, metadata=None) -> dict:
     _, relative = _artifact_path(path)
-    name = relative.as_posix()
+    return _register_artifact(owner, relative.as_posix(), metadata)
+
+
+def uploaded_image(owner: str, source, extension: str) -> dict:
+    directory = ROOT / 'inputs' / 'images'
+    if directory.resolve(strict=True) != directory:
+        raise HTTPException(500, 'Invalid image input directory')
+    path = directory / f'{uuid4().hex}.{extension}'
+    output = path.open('xb')
+    try:
+        with output:
+            shutil.copyfileobj(source, output)
+        return _register_artifact(owner, path.relative_to(ROOT).as_posix())
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def _register_artifact(owner, name, metadata=None):
     mime_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
     with _connect(write=True) as db:
         db.execute(
@@ -390,13 +409,24 @@ def get_artifact(artifact_id: str, request: Request):
     return result
 
 
+def artifact_file(row):
+    name = row['path']
+    try:
+        if name.startswith('inputs/images/'):
+            path = ROOT / name
+            if path.parent != ROOT / 'inputs' / 'images' or path.resolve(strict=True) != path or not path.is_file():
+                raise ValueError('Invalid image upload path')
+            return path
+        path, relative = _artifact_path(ROOT / 'outputs' / name)
+        if relative.as_posix() != name:
+            raise ValueError('Artifact path changed')
+        return path
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(404, 'Artifact content not found') from exc
+
+
 @router.get("/artifacts/{artifact_id}/content")
 def artifact_content(artifact_id: str, request: Request):
     row = _owned_artifact(principal(request), artifact_id)
-    try:
-        path, relative = _artifact_path(ROOT / "outputs" / row["path"])
-        if relative.as_posix() != row["path"]:
-            raise ValueError("Artifact path changed")
-    except (OSError, ValueError, RuntimeError) as exc:
-        raise HTTPException(404, "Artifact content not found") from exc
+    path = artifact_file(row)
     return FileResponse(path, media_type=row["mime_type"], filename=path.name, headers={"X-Content-Type-Options": "nosniff"})

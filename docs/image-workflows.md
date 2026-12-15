@@ -36,7 +36,33 @@ Use one identity throughout. Discovery requires read, execution inference, owned
 
 Inspect results and repeat at each quality before `./idleforge api workflows/studio-portrait/publish --json '{}'`. Confirm the public model by ID. To revise, POST `/unpublish`, PATCH the private workflow with `description` or `overrides`, retest and republish. DELETE removes the definition, not the underlying weights. Derived workflows snapshot defaults, not live links. Explicit steps on creation replace all profile step counts. One-off execution overrides never mutate the definition.
 
-Use the schema's `models` and `overrides` lists, then `settings_schema` for ranges. Priority: defaults, quality, request overrides. `loras` and `controlnet` accept `add` and `update` arrays of objects, `remove` arrays of IDs, or `replace` alone; an empty replacement clears the stack. Don't change one ID twice. For SDXL control, pass a prepared matching map, e.g. `{"controlnet":{"add":[{"id":"your-registered-control","image":"artifact:ID","strength":0.8,"start":0,"end":0.9}]}}`. No control weights ship by default. Control references cannot be saved in public definitions. `vae` and `upscaler` select compatible asset IDs; learned upscaling is resampled to the requested dimensions. Check `/resolve` for missing files and warnings. Resolve doesn't reserve a seed: reuse `resolved.seed` explicitly. Inspect `GET /idleforge/v1/artifacts/{id}` for the final per-image plan. Retain original multipart inputs separately. Backend differences can affect reproducibility.
+Use the schema's `models` and `overrides` lists, then `settings_schema` for ranges. Priority: defaults, quality, request overrides. `loras` and `controlnet` accept `add` and `update` arrays of objects, `remove` arrays of keys, or `replace` alone; an empty replacement clears the stack. Keys are LoRA IDs or control types. Don't change one key twice. `vae` and `upscaler` select compatible asset IDs; learned upscaling is resampled to the requested dimensions. Check `/resolve` for missing files and warnings. Resolve doesn't reserve a seed: reuse `resolved.seed` explicitly. Inspect `GET /idleforge/v1/artifacts/{id}` for the final per-image plan. Retain original multipart inputs separately. Backend differences can affect reproducibility.
+
+## SDXL ControlNet
+
+Use `canny` for contours, `depth` for perspective, `openpose` for body position, `lineart` for drawn outlines, `softedge` for softer boundaries or `scribble` for a sparse sketch. Match the reference aspect ratio to the requested size to avoid losing content in the center crop.
+
+Upload a still PNG, JPEG or WebP (up to 20 MiB and 32 megapixels) or reuse an existing artifact. Use the same key with `artifacts` and `inference` throughout. Uploads retain the original file and metadata. This example uses `curl` and `jq`:
+
+```sh
+api=http://127.0.0.1:8080/idleforge/v1
+auth="Authorization: Bearer $IDLEFORGE_KEY"
+id=$(curl -fsS -H "$auth" -F image=@reference.jpg "$api/artifacts/images" | jq -er .id) || exit 1
+control=$(jq -n --arg image "artifact:$id" '{image:$image,type:"depth"}')
+curl -fsS -H "$auth" --json "$control" "$api/workflows/controlnet/preview"
+body=$(jq -n --argjson c "$control" '{prompt:"A violinist on stage",overrides:{controlnet:{add:[$c]}}}')
+workflow="$api/workflows/photorealistic-photography"
+curl -fsS -H "$auth" --json "$body" "$workflow/resolve" | jq -e 'select(.valid) | .resolved.controlnet' || exit 1
+curl -fsS -H "$auth" --json "$body" "$workflow/run"
+```
+
+Omit `id` inside each control for automatic selection. To reproduce a run, pin the ID shown in `resolved.controlnet` alongside `type` and `image`. An explicit incompatible ID is rejected rather than substituted. If compatible weights are missing, check `missing_assets` before running.
+
+Preview runs preprocessing without diffusion. To reuse its output, replace the original image with the preview artifact and set `"preprocessor":false` inside the control. Use up to three distinct types, each with its own image. Control references cannot be saved in workflow definitions.
+
+For installation rebuild ComfyUI and the API. Review the manifest terms first, particularly the unspecified HED and lineart terms. With permission, install only the assets you need via `./idleforge models download --missing --asset ID`. Generation requires `xinsir-union-sdxl`. Canny and prepared maps require no additional weights. Depth needs `depth-anything-v2-small`, pose needs `dwpose-384` and `dwpose-yolox-l`, lineart needs `controlnet-lineart` and `controlnet-lineart-coarse`, and both softedge and scribble need `controlnet-hed`.
+
+To generate the optional editable ComfyUI variants, run `python3 scripts/generate-controlnet-workflows.py` with the original private `10 - Juggernaut XL v9.json` and `11 - Illustrious XL v0.1.json` templates in `workflows/comfyui/`. The generator relies on their original node IDs. It skips existing variants unless given `--overwrite`. The native API does not require these private files.
 
 ## Maintainer: register assets and templates
 

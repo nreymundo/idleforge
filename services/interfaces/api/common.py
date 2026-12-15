@@ -51,6 +51,8 @@ def authorize(request: Request, keys: dict):
     path = request.scope['path'].rstrip('/')
     if path.startswith('/idleforge/v1/artifacts'):
         require(request, 'artifacts')
+        if request.method == 'POST':
+            require(request, 'inference')
     elif path.startswith('/idleforge/v1/jobs') or path == '/idleforge/v1/queue':
         require(request, 'jobs')
         if request.method == 'POST':

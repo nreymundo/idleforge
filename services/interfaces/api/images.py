@@ -11,17 +11,20 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 import httpx
-from fastapi import HTTPException, Request, UploadFile
+from fastapi import APIRouter, HTTPException, Request, UploadFile
+from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from starlette.concurrency import run_in_threadpool
 
 from common import ROOT, UPSTREAM, principal
-from store import artifact, register
+from store import artifact, register, uploaded_image
 
 # The CLI and the API use the same graph builders from the workspace scripts.
 sys.path.insert(0, str(ROOT / 'scripts'))
 import visual
 
 log = logging.getLogger(__name__)
+router = APIRouter(prefix='/idleforge/v1/artifacts')
 BASE = UPSTREAM.rstrip('/') + '/comfyui'
 SLUG = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}')
 ASSET = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]*\.safetensors')
@@ -380,7 +383,7 @@ def _run_image(owner, body, reference=None):
     return {'created': created, 'data': data}
 
 
-def _upload_reference(image: UploadFile) -> str:
+def _reference_format(image: UploadFile):
     size = image.size if image.size is not None else image.file.seek(0, 2)
     image.file.seek(0)
     if size > UPLOAD_LIMIT:
@@ -395,6 +398,41 @@ def _upload_reference(image: UploadFile) -> str:
         ext, mime = 'webp', 'image/webp'
     else:
         raise HTTPException(415, 'Reference must be PNG, JPEG or WebP')
+    return ext, mime
+
+
+def _save_reference(owner, image):
+    ext, _ = _reference_format(image)
+    try:
+        with Image.open(image.file, formats=['PNG', 'JPEG', 'WEBP']) as source:
+            if source.width * source.height > 32_000_000:
+                raise HTTPException(413, 'Image exceeds the 32 megapixel limit')
+            if getattr(source, 'is_animated', False):
+                raise HTTPException(415, 'Upload a single still image')
+            source.load()
+    except Image.DecompressionBombError as exc:
+        raise HTTPException(413, 'Image exceeds the 32 megapixel limit') from exc
+    except (OSError, ValueError, SyntaxError, EOFError) as exc:
+        raise HTTPException(415, 'Invalid reference image') from exc
+    image.file.seek(0)
+    return uploaded_image(owner, image.file, ext)
+
+
+@router.post('/images', status_code=201, openapi_extra={'requestBody': {'required': True, 'content': {
+    'multipart/form-data': {'schema': {'type': 'object', 'required': ['image'],
+        'properties': {'image': {'type': 'string', 'format': 'binary'}}}}
+}}})
+async def upload_image(request: Request):
+    if request.headers.get('content-type', '').partition(';')[0].strip().lower() != 'multipart/form-data':
+        raise HTTPException(415, 'Upload an image as multipart/form-data')
+    async with request.form(max_files=1, max_fields=0) as form:
+        if 'image' not in form:
+            raise HTTPException(400, 'Expected one image file')
+        return await run_in_threadpool(_save_reference, principal(request), form['image'])
+
+
+def _upload_reference(image: UploadFile) -> str:
+    ext, mime = _reference_format(image)
     filename = f'{uuid4().hex}.{ext}'
     try:
         response = httpx.post(BASE + '/upload/image', files={'image': (filename, image.file, mime)},

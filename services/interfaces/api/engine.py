@@ -1,9 +1,11 @@
 """Purpose-based workflows. Resolve against the manifest before contacting ComfyUI."""
+from contextlib import contextmanager
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 import secrets
 import time
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -13,10 +15,13 @@ import images
 import store
 import workflow_store
 from common import principal, require
+from control_maps import REQUIRED, UNION_TYPES, add_map
 
 router = APIRouter(prefix='/idleforge/v1/workflows')
 QUALITY = ('low', 'medium', 'high', 'auto')
 SDXL = ('juggernaut-xl', 'illustrious-xl')
+ControlMode = Literal['canny', 'depth', 'openpose', 'lineart', 'softedge', 'scribble']
+ArtifactImage = Annotated[str, Field(pattern=r'^artifact:[a-f0-9]{32}$')]
 
 
 def template(slug, model, steps, operation='generate', lora=None, **extra):
@@ -65,8 +70,12 @@ class Adapter(Strict):
     strength: float = Field(default=1, ge=-2, le=2)
 
 
-class Control(Adapter):
-    image: str = Field(pattern=r'^artifact:[a-f0-9]{32}$')
+class Control(Strict):
+    id: str | None = Field(default=None, min_length=1, max_length=128,
+                           description='Omit to select compatible installed ControlNet weights automatically.')
+    type: ControlMode
+    image: ArtifactImage
+    preprocessor: bool = True
     strength: float = Field(default=1, gt=0, le=2)
     start: float = Field(default=0, ge=0, lt=1)
     end: float = Field(default=1, gt=0, le=1)
@@ -92,8 +101,15 @@ class Run(Strict):
     quality: Literal['low', 'medium', 'high', 'auto'] = 'auto'
     n: int = Field(default=1, ge=1, le=4)
     overrides: dict = Field(default_factory=dict)
-    image: str | None = Field(default=None, pattern=r'^artifact:[a-f0-9]{32}$')
+    image: ArtifactImage | None = None
     response_format: images.ResponseFormat = 'url'
+    wait: images.Wait = 'fail'
+
+
+class ControlPreview(Strict):
+    image: ArtifactImage
+    type: ControlMode
+    size: str = 'auto'
     wait: images.Wait = 'fail'
 
 
@@ -109,18 +125,18 @@ def get(slug, owner=None):
     return definition
 
 
-def collection(current, changes):
+def collection(current, changes, key_field):
     check(isinstance(changes, dict) and changes and not changes.keys() - {'add', 'remove', 'update', 'replace'},
           'Expected add, remove, update or replace')
     check(all(isinstance(v, list) for v in changes.values()), 'Collection operations require arrays')
     if 'replace' in changes:
         check(len(changes) == 1, 'replace cannot be combined with incremental changes')
         return changes['replace']
-    result = {item['id']: item for item in current}
+    result = {item[key_field]: item for item in current}
     touched = set()
     for op, items in changes.items():
         for item in items:
-            key = item if op == 'remove' else item.get('id') if isinstance(item, dict) else None
+            key = item if op == 'remove' else item.get(key_field) if isinstance(item, dict) else None
             check(isinstance(key, str) and key not in touched and (key in result) == (op != 'add'),
                   'Duplicate or conflicting adapter change')
             touched.add(key)
@@ -136,17 +152,38 @@ def settings(spec, overrides, quality):
     for key, value in overrides.items():
         check(key in values or key in ('seed', 'vae', 'upscaler'), f'Unsupported override: {key}')
         check(value is not None, f'Null override: {key}')
-        values[key] = collection(values[key], value) if key in ('loras', 'controlnet') else value
+        values[key] = collection(values[key], value, 'type' if key == 'controlnet' else 'id') if key in ('loras', 'controlnet') else value
     try:
         validated = Settings.model_validate(values)
     except ValidationError as exc:
         raise HTTPException(422, 'Invalid workflow setting: ' + '.'.join(map(str, exc.errors()[0]['loc']))) from exc
     check(validated.model in spec['models'], 'Incompatible base model')
-    for group in (validated.loras, validated.controlnet):
-        check(len({item.id for item in group}) == len(group), 'Duplicate adapter')
+    check(len({item.id for item in validated.loras}) == len(validated.loras), 'Duplicate adapter')
+    check(len({item.type for item in validated.controlnet}) == len(validated.controlnet), 'Duplicate ControlNet type')
     check(not validated.controlnet or validated.model in SDXL, 'ControlNet requires SDXL')
     check(all(item.start < item.end for item in validated.controlnet), 'Invalid conditioning interval')
     return validated.model_dump(exclude_none=True)
+
+
+def _preprocessor_dependencies(modes, inventory):
+    paths = {f'visual/{path}' for mode in modes for path in REQUIRED.get(mode, ())}
+    if not paths:
+        return {}
+    required = {key: entry for key, entry in inventory.items() if entry['path'] in paths}
+    check(paths == {entry['path'] for entry in required.values()}, 'Unregistered ControlNet preprocessor dependency')
+    return required
+
+
+def _control_id(item, model, inventory):
+    candidates = [key for key, entry in inventory.items()
+                  if entry['type'] == 'controlnet' and model in entry['compatible_models']
+                  and item['type'] in entry.get('controlnet_modes', ())]
+    if 'id' in item:
+        check(item['id'] in candidates, f"Unknown or incompatible controlnet: {item['id']}")
+        return item['id']
+    check(candidates, f"No compatible ControlNet for {model} and {item['type']}")
+    # Keep a known missing ID in /resolve so clients can request installation.
+    return min(candidates, key=lambda key: (not inventory[key]['installed'], key))
 
 
 def dependencies(values, inventory):
@@ -156,13 +193,18 @@ def dependencies(values, inventory):
         paths = {path for path in paths if not path.startswith('visual/vae/')}
     required = {key: entry for key, entry in inventory.items() if entry['path'] in paths}
     check(paths == {entry['path'] for entry in required.values()}, 'Unregistered model dependency')
-    for field, directory in [('loras', 'loras'), ('controlnet', 'controlnet'), ('vae', 'vae'), ('upscaler', 'upscale_models')]:
-        ids = [row['id'] for row in values[field]] if field in ('loras', 'controlnet') else [values[field]] if field in values else []
+    for field, directory in [('loras', 'loras'), ('vae', 'vae'), ('upscaler', 'upscale_models')]:
+        ids = [row['id'] for row in values[field]] if field == 'loras' else [values[field]] if field in values else []
         for key in ids:
             entry = inventory.get(key)
             check(entry and Path(entry['path']).parent.as_posix() == 'visual/' + directory
                   and model in entry['compatible_models'], f'Unknown or incompatible {field}: {key}')
             required[key] = entry
+    if controls := values['controlnet']:
+        for item in controls:
+            key = item['id']
+            required[key] = inventory[key]
+        required.update(_preprocessor_dependencies((item['type'] for item in controls if item['preprocessor']), inventory))
     return required
 
 
@@ -191,15 +233,30 @@ def published():
             if spec['published'] and ready(spec, inventory)]
 
 
-def resolve(spec, body, inventory):
+def _dimensions(size):
     try:
-        images._dimensions(body.size)
+        return images._dimensions(size)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+def _missing_assets(required):
+    return [key for key, entry in required.items() if not entry['installed']]
+
+
+def _require_assets(missing):
+    if missing:
+        raise HTTPException(409, 'Missing assets: ' + ', '.join(missing))
+
+
+def resolve(spec, body, inventory):
+    _dimensions(body.size)
     values = settings(spec, body.overrides, body.quality)
+    for item in values['controlnet']:
+        item['id'] = _control_id(item, values['model'], inventory)
     values.setdefault('seed', secrets.randbits(64))
     required = dependencies(values, inventory)
-    missing = [key for key, entry in required.items() if not entry['installed']]
+    missing = _missing_assets(required)
     warnings = []
     if values['steps'] < 10 and values['model'] in ('flux2-dev', 'qwen-image') and not values['loras']:
         warnings.append('Few steps without an acceleration LoRA')
@@ -208,16 +265,30 @@ def resolve(spec, body, inventory):
                 assets={key: entry.get('sha256') for key, entry in required.items()})
 
 
+def _add_node(nodes, kind, **inputs):
+    key = str(len(nodes) + 1)
+    nodes[key] = {'class_type': kind, 'inputs': inputs}
+    return [key, 0]
+
+
+def _control_pixels(add, image, mode, width, height, preprocessor=True):
+    pixels = add('ImageScale', image=add('LoadImage', image=image), upscale_method='lanczos',
+                 width=width, height=height, crop='center')
+    if preprocessor:
+        pixels = add_map(add, pixels, mode, min(width, height))
+        if mode != 'canny':
+            pixels = add('ImageScale', image=pixels, upscale_method='lanczos',
+                         width=width, height=height, crop='disabled')
+    return pixels
+
+
 def graph(plan, prompt, prefix, inventory, reference=None, controls=()):
     cfg = plan['resolved']
     width, height = images._dimensions(plan['size'])
     nodes = images.visual.graph(cfg['model'], prompt, cfg['seed'], prefix, reference,
                                 width=width, height=height, steps=cfg['steps'])
 
-    def add(kind, **inputs):
-        key = str(len(nodes) + 1)
-        nodes[key] = {'class_type': kind, 'inputs': inputs}
-        return [key, 0]
+    add = partial(_add_node, nodes)
 
     def filename(key):
         return Path(inventory[key]['path']).name
@@ -258,14 +329,18 @@ def graph(plan, prompt, prefix, inventory, reference=None, controls=()):
             target['model'] = model
         for text in texts:
             text['clip'] = clip
-    for item, image in zip(cfg['controlnet'], controls, strict=True):
-        control = add('ControlNetLoader', control_net_name=filename(item['id']))
-        pixels = add('ImageScale', image=add('LoadImage', image=image), upscale_method='lanczos',
-                     width=width, height=height, crop='center')
-        applied = add('ControlNetApplyAdvanced', positive=sampler['positive'], negative=sampler['negative'],
-                      control_net=control, image=pixels, strength=item['strength'],
-                      start_percent=item['start'], end_percent=item['end'])
-        sampler.update(positive=applied, negative=[applied[0], 1])
+    if cfg['controlnet']:
+        loaders = {}
+        for item, image in zip(cfg['controlnet'], controls, strict=True):
+            key, mode = item['id'], item['type']
+            if key not in loaders:
+                loaders[key] = add('ControlNetLoader', control_net_name=filename(key))
+            control = add('SetUnionControlNetType', control_net=loaders[key], type=UNION_TYPES[mode])
+            pixels = _control_pixels(add, image, mode, width, height, item['preprocessor'])
+            applied = add('ControlNetApplyAdvanced', positive=sampler['positive'], negative=sampler['negative'],
+                          control_net=control, image=pixels, strength=item['strength'],
+                          start_percent=item['start'], end_percent=item['end'])
+            sampler.update(positive=applied, negative=[applied[0], 1])
     if 'upscaler' in cfg:
         save = inputs('SaveImage')
         up = add('UpscaleModelLoader', model_name=filename(cfg['upscaler']))
@@ -277,12 +352,7 @@ def graph(plan, prompt, prefix, inventory, reference=None, controls=()):
 def artifact_path(owner, key):
     row = store._owned_artifact(owner, key.split(':')[1])
     check(row['mime_type'] in ('image/png', 'image/jpeg', 'image/webp'), 'Expected image artifact')
-    try:
-        path, relative = store._artifact_path(store.ROOT / 'outputs' / row['path'])
-    except (ValueError, OSError, RuntimeError) as exc:
-        raise HTTPException(404, 'Image artifact unavailable') from exc
-    check(relative.as_posix() == row['path'], 'Artifact changed')
-    return path
+    return store.artifact_file(row)
 
 
 def prepare(owner, spec, body, inventory, upload=None):
@@ -290,6 +360,28 @@ def prepare(owner, spec, body, inventory, upload=None):
     plan = resolve(spec, body, inventory)
     keys = ([body.image] if body.image else []) + [item['image'] for item in plan['resolved']['controlnet']]
     return plan, [artifact_path(owner, key) for key in keys]
+
+
+@contextmanager
+def _staged_inputs(paths, upload=None):
+    names = []
+    staged = {}
+    try:
+        if upload:
+            names.append(images._upload_reference(upload))
+        for path in paths:
+            if path not in staged:
+                with path.open('rb') as file:
+                    staged[path] = images._upload_reference(UploadFile(file))
+            names.append(staged[path])
+        yield names
+    except HTTPException as exc:
+        if exc.status_code in (502, 503, 504):
+            names.clear()  # LoadImage may still be queued upstream.
+        raise
+    finally:
+        for name in dict.fromkeys(names):
+            images._remove_reference(name)
 
 
 def run(owner, slug, body, upload=None, public=False, snapshot=None):
@@ -302,16 +394,10 @@ def run(owner, slug, body, upload=None, public=False, snapshot=None):
         raise HTTPException(422, 'Invalid image options') from exc
     inventory = assets.catalog()
     plan, paths = prepare(owner, spec, options, inventory, upload)
-    if not plan['valid']:
-        raise HTTPException(409, 'Missing assets: ' + ', '.join(plan['missing_assets']))
+    _require_assets(plan['missing_assets'])
     created = int(time.time())
-    data, staged = [], []
-    try:
-        if upload:
-            staged.append(images._upload_reference(upload))
-        for path in paths:
-            with path.open('rb') as file:
-                staged.append(images._upload_reference(UploadFile(file)))
+    data = []
+    with _staged_inputs(paths, upload) as staged:
         edit = int(spec['operation'] == 'edit')
         for i in range(options.n):
             seed = (plan['resolved']['seed'] + i) % 2**64
@@ -320,13 +406,6 @@ def run(owner, slug, body, upload=None, public=False, snapshot=None):
             nodes = graph(current, options.prompt, directory + '/image', inventory,
                           staged[0] if edit else None, staged[edit:])
             data.extend(images._execute(owner, nodes, directory, options.wait, options.response_format, current))
-    except HTTPException as exc:
-        if exc.status_code in (502, 503, 504):
-            staged.clear()  # LoadImage may still be queued upstream.
-        raise
-    finally:
-        for name in staged:
-            images._remove_reference(name)
     return {'created': created, 'data': data, 'plan': plan}
 
 
@@ -335,7 +414,8 @@ def describe(spec, inventory):
     allowed = set(spec['defaults']) | {'seed', 'vae', 'upscaler'}
     if spec['defaults']['model'] not in SDXL:
         allowed.discard('controlnet')
-    return {**spec, 'installed': ready(spec, inventory), 'overrides': sorted(allowed & fields.keys())}
+    return {**spec, 'installed': ready(spec, inventory), 'overrides': sorted(allowed & fields.keys()),
+            **({'controlnet_modes': list(UNION_TYPES)} if 'controlnet' in allowed else {})}
 
 
 @router.get('')
@@ -370,6 +450,24 @@ def compatible(slug: str, request: Request):
 def authorize_inputs(request, body):
     if body.image or 'controlnet' in body.overrides:
         require(request, 'artifacts')
+
+
+@router.post('/controlnet/preview')
+def preview_controlnet(request: Request, body: ControlPreview):
+    owner = require(request, 'artifacts')
+    width, height = _dimensions(body.size)
+    path = artifact_path(owner, body.image)
+    if REQUIRED.get(body.type):
+        _require_assets(_missing_assets(_preprocessor_dependencies((body.type,), assets.catalog())))
+    created = int(time.time())
+    directory = images._directory('controlnet-' + body.type, 0)
+    nodes = {}
+    add = partial(_add_node, nodes)
+    with _staged_inputs((path,)) as staged:
+        pixels = _control_pixels(add, staged[0], body.type, width, height)
+        add('SaveImage', images=pixels, filename_prefix=directory + '/map')
+        data = images._execute(owner, nodes, directory, body.wait, 'url', body.model_dump(exclude={'wait'}))
+    return {'created': created, 'data': data}
 
 
 @router.post('/{slug}/resolve')

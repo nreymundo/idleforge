@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException
 import audio
 import assets
 import engine
+import images
 import public_images
 import workflow_store
 import openai_routes
@@ -68,5 +69,5 @@ async def unavailable(request, exc):
     return await error(request, HTTPException(502, 'Inference service unavailable'))
 
 
-for module in (openai_routes, public_images, assets, engine, workflow_store, registry, audio, store):
+for module in (openai_routes, public_images, images, assets, engine, workflow_store, registry, audio, store):
     app.include_router(module.router, dependencies=[Depends(authenticate)])

@@ -7,6 +7,10 @@ from common import ROOT
 
 sys.path.insert(0, str(ROOT / 'scripts'))
 import models as inventory
+from control_maps import UNION_FILE, UNION_TYPES
+
+CONTROLNET_ID = 'xinsir-union-sdxl'
+CONTROLNET_PATH = f'visual/controlnet/{UNION_FILE}'
 
 router = APIRouter(prefix='/idleforge/v1/assets')
 
@@ -22,6 +26,8 @@ def catalog() -> dict:
             size = None
         result[entry['id']] = {**entry, 'installed': size == entry['bytes'],
                                'downloadable': inventory.downloadable(entry)}
+        if entry['id'] == CONTROLNET_ID and entry['path'] == CONTROLNET_PATH:
+            result[CONTROLNET_ID]['controlnet_modes'] = list(UNION_TYPES)
     return result
 
 

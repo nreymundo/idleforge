@@ -142,6 +142,72 @@
       "license": "MIT"
     },
     {
+      "path": "visual/annotators/depth-anything/Depth-Anything-V2-Small/depth_anything_v2_vits.pth",
+      "id": "depth-anything-v2-small",
+      "type": "annotator",
+      "architecture": "depth-anything-v2",
+      "compatible_models": ["illustrious-xl", "juggernaut-xl"],
+      "bytes": 99218434,
+      "url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small/resolve/03876f8651c73a60fe4c2c48294e09fcb6838fcf/depth_anything_v2_vits.pth",
+      "sha256": "715fade13be8f229f8a70cc02066f656f2423a59effd0579197bbf57860e1378",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/annotators/lllyasviel/Annotators/ControlNetHED.pth",
+      "id": "controlnet-hed",
+      "type": "annotator",
+      "architecture": "hed",
+      "compatible_models": ["illustrious-xl", "juggernaut-xl"],
+      "bytes": 29444406,
+      "url": "https://huggingface.co/lllyasviel/Annotators/resolve/982e7edaec38759d914a963c48c4726685de7d96/ControlNetHED.pth",
+      "sha256": "5ca93762ffd68a29fee1af9d495bf6aab80ae86f08905fb35472a083a4c7a8fa",
+      "license": "other"
+    },
+    {
+      "path": "visual/annotators/lllyasviel/Annotators/sk_model.pth",
+      "id": "controlnet-lineart",
+      "type": "annotator",
+      "architecture": "lineart",
+      "compatible_models": ["illustrious-xl", "juggernaut-xl"],
+      "bytes": 17173511,
+      "url": "https://huggingface.co/lllyasviel/Annotators/resolve/982e7edaec38759d914a963c48c4726685de7d96/sk_model.pth",
+      "sha256": "c686ced2a666b4850b4bb6ccf0748031c3eda9f822de73a34b8979970d90f0c6",
+      "license": "other"
+    },
+    {
+      "path": "visual/annotators/lllyasviel/Annotators/sk_model2.pth",
+      "id": "controlnet-lineart-coarse",
+      "type": "annotator",
+      "architecture": "lineart",
+      "compatible_models": ["illustrious-xl", "juggernaut-xl"],
+      "bytes": 17173511,
+      "url": "https://huggingface.co/lllyasviel/Annotators/resolve/982e7edaec38759d914a963c48c4726685de7d96/sk_model2.pth",
+      "sha256": "30a534781061f34e83bb9406b4335da4ff2616c95d22a585c1245aa8363e74e0",
+      "license": "other"
+    },
+    {
+      "path": "visual/annotators/yzd-v/DWPose/dw-ll_ucoco_384.onnx",
+      "id": "dwpose-384",
+      "type": "annotator",
+      "architecture": "dwpose",
+      "compatible_models": ["illustrious-xl", "juggernaut-xl"],
+      "bytes": 134399116,
+      "url": "https://huggingface.co/yzd-v/DWPose/resolve/1a7144101628d69ee7a3768d1ee3a094070dc388/dw-ll_ucoco_384.onnx",
+      "sha256": "724f4ff2439ed61afb86fb8a1951ec39c6220682803b4a8bd4f598cd913b1843",
+      "license": "apache-2.0"
+    },
+    {
+      "path": "visual/annotators/yzd-v/DWPose/yolox_l.onnx",
+      "id": "dwpose-yolox-l",
+      "type": "annotator",
+      "architecture": "yolox",
+      "compatible_models": ["illustrious-xl", "juggernaut-xl"],
+      "bytes": 216746733,
+      "url": "https://huggingface.co/yzd-v/DWPose/resolve/1a7144101628d69ee7a3768d1ee3a094070dc388/yolox_l.onnx",
+      "sha256": "7860ae79de6c89a3c1eb72ae9a2756c0ccfbe04b7791bb5880afabd97855a411",
+      "license": "apache-2.0"
+    },
+    {
       "path": "visual/checkpoints/Illustrious-XL-v0.1.safetensors",
       "id": "illustrious-xl",
       "type": "checkpoint",
@@ -173,6 +239,17 @@
       "url": "https://huggingface.co/Lightricks/LTX-2.3-fp8/resolve/91eda216f820e5ecb3d17dc9fe3b7cdaf56b587d/ltx-2.3-22b-distilled-fp8.safetensors",
       "sha256": "d9646b6f2d5c42d337b23671634c43bfeece6989644f51b4a3aa088465ccd3b2",
       "license": "LTX Model License"
+    },
+    {
+      "path": "visual/controlnet/xinsir-union-sdxl-1.0.safetensors",
+      "id": "xinsir-union-sdxl",
+      "type": "controlnet",
+      "architecture": "sdxl",
+      "compatible_models": ["illustrious-xl", "juggernaut-xl"],
+      "bytes": 2512030408,
+      "url": "https://huggingface.co/xinsir/controlnet-union-sdxl-1.0/resolve/801a4a3fa3d4c936f4feea95b98607bc6726f80c/diffusion_pytorch_model.safetensors",
+      "sha256": "a9e13fd61f3193887791c8a0dd07a07202174dc47d5ddaea94ea1344f07c7467",
+      "license": "apache-2.0"
     },
     {
       "path": "visual/diffusion_models/flux-2-klein-4b.safetensors",

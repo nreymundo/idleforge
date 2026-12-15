@@ -12,7 +12,7 @@ Idleforge runs inference on a single Linux workstation. Open WebUI and HEISS are
 Use the user's configured Idleforge origin. On the workstation it defaults to `http://127.0.0.1:8080`. In another container or on another host, loopback may be the wrong machine. Never send local prompts, recordings or credentials to a cloud fallback without permission.
 
 - Use `/v1` for OpenAI-compatible clients and `/idleforge/v1` for native operations. Send `Authorization: Bearer` with the configured Idleforge key when enabled. Never display keys. Keep the same identity for jobs, voices and downloads.
-- Examples use `./idleforge api` from the checkout. Relative paths target the native namespace; `/v1/...` is absolute. Without the CLI, use HTTP GET, POST for `--json`, DELETE for `--delete`. Use a multipart client for uploads. Pass user text through a JSON serializer, not shell interpolation.
+- Examples use `./idleforge api` from the checkout. Relative paths target the native namespace; `/v1/...` is absolute. Without the CLI, use HTTP GET, POST for `--json`, DELETE for `--delete`. Use multipart for uploads. Serialize user text as JSON, not shell interpolation. Send JSON bodies with `Content-Type: application/json` (or `curl --json`); form encoding can cause a 400 even with valid JSON.
 - Check the running server's `/openapi.json` for paths and request schemas, or `/docs` for interactive help. Do not assume every OpenAI feature exists. If native routes are missing, report the deployment mismatch rather than changing the stack.
 
 ```sh
@@ -42,13 +42,28 @@ Prefer the agent's configured Idleforge provider for ordinary chat, image or spe
 
 1. GET `workflows`, then `workflows/{slug}/schema`. Check operation, installed state, profiles, allowed models and overrides. Legacy `parameters` graphs only support named `params` on `/run`; never submit a graph.
 2. GET `workflows/{slug}/assets` or `assets?compatible_with=MODEL&type=lora&installed=true` after a model change. Inspect `assets/{id}` for trigger words and recommended strengths. If weights are missing, offer alternatives. Only with explicit permission on the workstation use `./idleforge models download --missing --asset ID`; backup-only files require the owner. Never install nodes or fetch arbitrary URLs.
-3. POST `workflows/{slug}/resolve` with `prompt`, `quality` and `overrides`. Example: `{"prompt":"Studio portrait","overrides":{"model":"juggernaut-xl","loras":{"add":[{"id":"add-detail-xl","strength":0.6}]},"seed":42}}`. Choose installed compatible IDs, not filenames. Use `update` for existing adapters, `remove` with IDs, `replace:[]` to clear. `controlnet` takes prepared control maps via `image:"artifact:ID"` per adapter; edits use a top-level `image` artifact. Use only owned inputs. Check `valid`, warnings and missing assets. Correct errors before running.
+3. POST `workflows/{slug}/resolve` with `prompt`, `quality` and `overrides`. Example: `{"prompt":"Studio portrait","overrides":{"model":"juggernaut-xl","loras":{"add":[{"id":"add-detail-xl","strength":0.6}]},"seed":42}}`. Choose installed compatible IDs, not filenames. Use `update` for existing adapters, `remove` by key — LoRA IDs for `loras`, control types for `controlnet` — `replace:[]` to clear. `controlnet` takes control references via `image:"artifact:ID"` per adapter, raw or prepared; edits use a top-level `image` artifact. Use only owned inputs. Check `valid`, warnings and missing assets. Correct errors before running.
 4. POST the same body to `/run`, or submit a `workflow` job with `workflow` added. To preserve the preview seed, copy `resolved.seed` into `overrides.seed`. For repeats inspect `artifacts/{id}` plan, match workflow version and asset hashes, reuse prompt, seed and settings, converting resolved adapter arrays to `replace`. Ask for the original upload if needed.
 5. Only when requested and authorized as admin, POST `workflows` with `{"id":"studio-portrait","extends":"photorealistic-photography","overrides":{"steps":32}}`. Use a descriptive purpose, not a checkpoint. Test the private workflow at every quality before explicit POST `workflows/studio-portrait/publish`. Publishing exposes settings to other users; never save private prompts or references. Unpublish before PATCH. Unregistered checkpoints and loaders require maintainer review, not an API graph upload.
 
+### References and ControlNet
+
+Reuse a known owned image with the same key. Artifact details lack creation timestamps; don't guess which image the user means. With permission to store a local reference, POST `artifacts/images` with one multipart `image` file (still PNG/JPEG/WebP, up to 20 MiB and 32 MP; `inference` + `artifacts`). The original and metadata persist. Use `artifact:<id>` from the returned `id`, never a local path.
+
+Choose a workflow advertising the requested `controlnet_modes` in its schema. Use `openpose` for body position, `depth` for perspective and layout, `canny` for precise edges, `lineart` for drawn outlines, `softedge` for looser contours or `scribble` for rough shapes. These guide structure, not identity.
+
+1. Optionally POST `workflows/controlnet/preview` with `{"image":"artifact:ID","type":"openpose"}` to inspect the skeleton without sampling. Keep `size` consistent with generation. Check for missing or doubled limbs. If the pose needs to change, use another reference or edit the skeleton and upload it again. Even moderate strength can preserve the original pose despite prompt changes.
+2. For a raw reference, send this body to `workflows/{slug}/resolve`, replacing `ID` with the upload's `id`. For a preview, use its `data[0].artifact_id` instead and add `"preprocessor":false` inside the control. Use the same flag for any prepared map.
+
+```json
+{"prompt":"A violinist on stage","overrides":{"controlnet":{"add":[{"type":"openpose","image":"artifact:ID","strength":0.8}]}}}
+```
+
+3. Omit the control `id` for automatic selection. Inspect `resolved.controlnet[].id` and `missing_assets` before `/run`. Pin a compatible ID only when needed. Use up to three distinct types, each with optional `strength`, `start` and `end` (`0 <= start < end <= 1`). Update/remove by type, not ID. Never save controls in templates.
+
 ## Native media
 
-- **Workflows:** GET `workflows`, then `workflows/{slug}/schema`. POST `workflows/{slug}/run` with `params` using only the listed names and types. Use reviewed workflows, never submit arbitrary graphs. Do not expose private prompts or workflow files.
+- **Legacy workflows:** GET `workflows`, then `workflows/{slug}/schema`. Only for schemas listing `parameters`, POST `workflows/{slug}/run` with `params` using the listed names and types. Never submit arbitrary graphs or expose private prompts or workflow files.
 - **Voices:** GET `voices` before creating a persistent name. POST `voices/design` with `name`, `description` and optional `preview_text`. For `voices/clone`, confirm permission and use `name`, `transcript` and `reference` such as `audio/sample.wav` staged under the server's `inputs/audio`. A client-local path is not a server upload. Use the resulting name with a compatible GPU speech model, not Kokoro.
 - **Music and effects:** POST `audio/music` or `audio/sfx` with `prompt`, optional `duration_seconds` and `seed`. Retrieve `audio.id`. GET `recipes` before using `POST recipes/run`.
 
