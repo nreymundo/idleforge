@@ -78,6 +78,7 @@ func gateway(next http.Handler, readPolicy func() string) http.Handler {
 		}
 		gpu := path == "/comfyui" || strings.HasPrefix(path, "/comfyui/") ||
 			path == "/audiocpp" || strings.HasPrefix(path, "/audiocpp/") ||
+			strings.HasPrefix(path, "/audioapi/") ||
 			(r.Method == "POST" && strings.HasPrefix(path, "/v1/") &&
 				path != "/v1/audio/transcriptions" && path != "/v1/audio/translations" &&
 				path != "/v1/audio/alignments" && path != "/v1/audio/align")
@@ -96,6 +97,20 @@ func gateway(next http.Handler, readPolicy func() string) http.Handler {
 	})
 }
 
+// Keep UI sockets on their original path. API inference re-enters the policy
+// handler on the internal listener, never the public dispatch loop.
+func dispatch(api, legacy http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if strings.HasPrefix(p, "/v1/") || strings.HasPrefix(p, "/idleforge/v1/") ||
+			p == "/docs" || p == "/openapi.json" {
+			api.ServeHTTP(w, r)
+			return
+		}
+		legacy.ServeHTTP(w, r)
+	})
+}
+
 func runGateway() {
 	listener, err := net.Listen("tcp4", "127.0.0.1:8080")
 	if err != nil {
@@ -110,7 +125,28 @@ func runGateway() {
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
 	go func() { cmd.Process.Signal(<-signals) }()
 	proxy := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: "127.0.0.1:18080"})
-	server := http.Server{Handler: gateway(proxy, policy), ReadHeaderTimeout: 10 * time.Second}
+	inference := gateway(proxy, policy)
+	private := http.NewServeMux()
+	private.Handle("/", inference)
+	private.HandleFunc("POST /idleforge/release/{model}", func(w http.ResponseWriter, r *http.Request) {
+		model := r.PathValue("model")
+		if strings.ContainsAny(model, "/\\") {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		conn, err := net.DialTimeout("unix", "/tmp/release-"+model, time.Second)
+		if err != nil {
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
+		conn.Close()
+		w.WriteHeader(http.StatusAccepted)
+	})
+	internal := http.Server{Addr: "127.0.0.1:18079", Handler: private, ReadHeaderTimeout: 10 * time.Second}
+	go func() { log.Fatal(internal.ListenAndServe()) }()
+	api := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: "127.0.0.1:18191"})
+	api.FlushInterval = -1
+	server := http.Server{Handler: dispatch(api, inference), ReadHeaderTimeout: 10 * time.Second}
 	go func() { log.Fatal(server.Serve(listener)) }()
 	if err := cmd.Wait(); err != nil {
 		log.Fatal(err)

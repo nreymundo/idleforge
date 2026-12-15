@@ -16,11 +16,11 @@ services:
       ENABLE_VERSION_UPDATE_CHECK: 'false'
       ENABLE_OLLAMA_API: 'false'
       OPENAI_API_BASE_URL: http://127.0.0.1:8080/v1
-      OPENAI_API_KEY: ''
+      OPENAI_API_KEY: "${IDLEFORGE_CLIENT_KEY:-}"
       DEFAULT_MODELS: qwen4
       AUDIO_STT_ENGINE: openai
       AUDIO_STT_OPENAI_API_BASE_URL: http://127.0.0.1:8080/v1
-      AUDIO_STT_OPENAI_API_KEY: ''
+      AUDIO_STT_OPENAI_API_KEY: "${IDLEFORGE_CLIENT_KEY:-}"
       AUDIO_STT_MODEL: whisper-turbo
       # No local encoders, vector database or speculative chat requests.
       EMBEDDING_MODEL: ''

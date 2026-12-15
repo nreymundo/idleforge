@@ -15,7 +15,7 @@ services:
       OMP_NUM_THREADS: '4'
       MKL_NUM_THREADS: '4'
       NVIDIA_VISIBLE_DEVICES: void
-      AUDIO_TRANSCRIPTION_URL: ${AUDIO_TRANSCRIPTION_URL:-http://127.0.0.1:8080/v1/audio/transcriptions}
+      AUDIO_TRANSCRIPTION_URL: ${AUDIO_TRANSCRIPTION_URL:-http://127.0.0.1:18079/v1/audio/transcriptions}
     volumes:
       - ../../../inputs:/inputs:ro
       - ../../../outputs:/outputs

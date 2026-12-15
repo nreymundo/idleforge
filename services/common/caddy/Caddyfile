@@ -32,7 +32,7 @@ http://127.0.0.1:17803 {
 	@basalt host {$BASALT_SITE}.{$AI_DOMAIN}
 	@api {
 		host {$API_SITE}.{$AI_DOMAIN}
-		path /v1/* /idleforge/status
+		path /v1/* /idleforge/status /idleforge/v1/* /docs /openapi.json
 	}
 
 	route {

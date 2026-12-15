@@ -9,14 +9,15 @@ _CHECKPOINTS = {
     "qwen-image": "qwen_image_2512_fp8_e4m3fn.safetensors",
     "qwen-edit": "qwen_image_edit_2511_fp8mixed.safetensors",
 }
-_SIZE = 1024
 
 
-def graph(slug, prompt, seed, prefix, reference=None):
+def graph(slug, prompt, seed, prefix, reference=None, *, width=1024, height=1024, steps=None):
     checkpoint = _CHECKPOINTS[slug]
     editing = slug == "qwen-edit"
     if editing and not reference:
         raise ValueError("qwen-edit requires a reference image filename in ComfyUI's input directory")
+    if not editing and reference is not None:
+        raise ValueError(f"{slug} is configured for text-to-image only")
 
     nodes = {}
 
@@ -34,7 +35,7 @@ def graph(slug, prompt, seed, prefix, reference=None):
     if editing:
         image = add("LoadImage", image=reference)
         image = add("ImageScale", image=image, upscale_method="lanczos",
-                    width=_SIZE, height=_SIZE, crop="center")
+                    width=width, height=height, crop="center")
         condition = {"clip": clip, "vae": vae, "image1": image}
         positive = add("TextEncodeQwenImageEditPlus", prompt=prompt, **condition)
         negative = add("TextEncodeQwenImageEditPlus", prompt="", **condition)
@@ -42,10 +43,10 @@ def graph(slug, prompt, seed, prefix, reference=None):
     else:
         positive = add("CLIPTextEncode", clip=clip, text=prompt)
         negative = add("CLIPTextEncode", clip=clip, text="")
-        latent = add("EmptySD3LatentImage", width=_SIZE, height=_SIZE, batch_size=1)
+        latent = add("EmptySD3LatentImage", width=width, height=height, batch_size=1)
 
     samples = add("KSampler", model=model, positive=positive, negative=negative,
-                  latent_image=latent, seed=seed, steps=40 if editing else 50,
+                  latent_image=latent, seed=seed, steps=(40 if editing else 50) if steps is None else steps,
                   cfg=4.0, sampler_name="euler", scheduler="simple", denoise=1.0)
     image = add("VAEDecode", samples=samples, vae=vae)
     add("SaveImage", images=image, filename_prefix=prefix)

@@ -10,7 +10,9 @@ _CHECKPOINTS = {
 MODELS = {slug: name for slug, (name, _) in _CHECKPOINTS.items()}
 
 
-def graph(slug, prompt, seed, prefix, reference=None):
+def graph(slug, prompt, seed, prefix, reference=None, *, width=1024, height=1024, steps=None):
+    if reference is not None:
+        raise ValueError(f"{slug} is configured for text-to-image only")
     _, checkpoint = _CHECKPOINTS[slug]
     nodes = {}
 
@@ -24,10 +26,10 @@ def graph(slug, prompt, seed, prefix, reference=None):
     vae = [model[0], 2]
     positive = add("CLIPTextEncode", clip=clip, text=prompt)
     negative = add("CLIPTextEncode", clip=clip, text="")
-    latent = add("EmptyLatentImage", width=1024, height=1024, batch_size=1)
+    latent = add("EmptyLatentImage", width=width, height=height, batch_size=1)
     samples = add(
         "KSampler", model=model, positive=positive, negative=negative,
-        latent_image=latent, seed=seed, steps=30, cfg=6.0,
+        latent_image=latent, seed=seed, steps=30 if steps is None else steps, cfg=6.0,
         sampler_name="dpmpp_2m", scheduler="karras", denoise=1.0,
     )
     images = add("VAEDecode", samples=samples, vae=vae)

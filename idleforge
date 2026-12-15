@@ -16,7 +16,7 @@ BACKENDS = {'comfyui': 'visual/comfyui', 'basalt': 'llm/basalt'}
 DIRS = '''models/audio/tts/Kokoro models/audio/stt models/audio/diarization models/audio/music
 models/audio/effects models/visual models/llm/basalt data/audio/voices data/comfyui/default/workflows
 workflows/comfyui data/heiss data/caddy/config data/caddy/data cache/comfyui/temp cache/heiss
-data/open-webui cache/open-webui
+data/open-webui cache/open-webui data/api
 inputs/images inputs/audio inputs/video inputs/documents outputs/images outputs/audio outputs/video
 outputs/text projects datasets/raw datasets/processed local tmp'''.split()
 
@@ -86,7 +86,7 @@ def doctor():
             check(' '.join(command[:2]), False)
     if 'lan' in setting('COMPOSE_PROFILES').split(','):
         check('private Caddy environment', Path('services/common/caddy/.env').is_file())
-    for port in (3000, 7803, 8080, 18190, 18188, 18081, 18082, 18189):
+    for port in (3000, 7803, 8080, 18079, 18191, 18190, 18188, 18081, 18082, 18189):
         with socket.socket() as sock:
             print(port, 'listening (check owner before starting)' if sock.connect_ex(('127.0.0.1', port)) == 0 else 'idle')
     inventory = json.loads(Path('manifests/models.json').read_text())['files']
@@ -138,13 +138,39 @@ def build():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, epilog='update rebuilds the checked-out versions; use update --check for pending Git changes. No automatic pulls or deployments.')
-    parser.add_argument('action', choices='setup doctor gaming unload audit models build start stop restart status logs update backup restore'.split())
+    parser.add_argument('action', choices='setup doctor gaming unload audit models api build start stop restart status logs update backup restore'.split())
     parser.add_argument('args', nargs=argparse.REMAINDER)
     opts = parser.parse_args()
     action, args = opts.action, opts.args
     if action in ('backup', 'restore') and args:
         args = [str(Path(a).absolute()) if not a.startswith('-') else a for a in args]
     os.chdir(ROOT)
+    if action == 'api':
+        from urllib.request import Request, urlopen
+        from urllib.error import HTTPError
+        client = argparse.ArgumentParser(prog='./idleforge api')
+        client.add_argument('path', help='native path such as models or jobs, or absolute /v1/...')
+        client.add_argument('--json', help='POST JSON, or - for stdin')
+        client.add_argument('--delete', action='store_true')
+        opts = client.parse_args(args)
+        path = opts.path if opts.path.startswith('/') else '/idleforge/v1/' + opts.path
+        if not path.startswith(('/v1/', '/idleforge/v1/')):
+            client.error('Expected an API path')
+        token = setting('IDLEFORGE_CLIENT_KEY')
+        headers = {'Authorization': 'Bearer ' + token} if token else {}
+        body = None
+        if opts.json is not None:
+            headers['Content-Type'] = 'application/json'
+            body = sys.stdin.buffer.read() if opts.json == '-' else opts.json.encode()
+        req = Request('http://127.0.0.1:8080' + path, data=body, headers=headers,
+                      method='DELETE' if opts.delete else None)
+        try:
+            with urlopen(req, timeout=1200) as response:
+                shutil.copyfileobj(response, sys.stdout.buffer)
+        except HTTPError as exc:
+            sys.stderr.buffer.write(exc.read())
+            return 1
+        return
     if action in ('audit', 'models', 'backup', 'restore'):
         if action in ('backup', 'restore'):
             if action == 'backup' and args and '--help' not in args:
@@ -186,7 +212,7 @@ def main():
         if not Path('.env').is_file():
             parser.error('Run ./idleforge setup first')
         enabled = setting('COMPOSE_PROFILES').split(',')
-        services = ['manager', 'llama-swap', 'heiss', 'open-webui', 'transcription']
+        services = ['manager', 'llama-swap', 'api', 'heiss', 'open-webui', 'transcription']
         if 'lan' in enabled or '*' in enabled:
             if not Path('services/common/caddy/.env').is_file():
                 parser.error('Create services/common/caddy/.env before enabling LAN')

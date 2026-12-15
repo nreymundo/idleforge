@@ -9,6 +9,37 @@ include:
   - services/common/caddy/compose.yaml
 
 services:
+  api:
+    build: ./services/interfaces/api
+    restart: unless-stopped
+    network_mode: host
+    user: "${PUID:-1000}:${PGID:-1000}"
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on: [llama-swap]
+    stop_grace_period: 60s
+    environment:
+      IDLEFORGE_PUBLIC_URL: ${IDLEFORGE_PUBLIC_URL:-http://127.0.0.1:8080}
+      IDLEFORGE_API_KEYS: ${IDLEFORGE_API_KEYS:-}
+    volumes:
+      - ./data/api:/app/data/api
+      - ./data/audio/voices:/app/data/audio/voices
+      - ./inputs/audio:/app/inputs/audio:ro
+      - ./inputs/images:/app/inputs/images
+      - ./outputs:/app/outputs
+      - ./workflows/comfyui:/app/workflows/comfyui:ro
+      - ./scripts:/app/scripts:ro
+      - ./models:/app/models:ro
+      - ./manifests:/app/manifests:ro
+      - ${ROUTER_CONFIG:-./services/inference/config.yaml}:/app/services/inference/config.yaml:ro
+      - ${BASALT_CONFIG_DIR:-./services/llm/basalt}:/app/services/llm/basalt:ro
+      - ./services/audio/audiocpp:/app/services/audio/audiocpp:ro
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18191/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
   manager:
     build:
       context: ./services/inference

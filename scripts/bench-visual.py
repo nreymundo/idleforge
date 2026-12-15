@@ -6,68 +6,18 @@ import json
 from pathlib import Path
 import subprocess
 import time
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from visual import api, graph as model_graph
 
 
 PROMPT = (
     "A still life photograph of three pears and a blue ceramic pitcher on an oak table, "
     "with an ivory linen cloth, a dark neutral background, and soft side light from a window."
 )
-SIZE = 1024
 SEEDS = (42001, 42002)
 
 
-def api(base, path, payload=None, *, decode=True, timeout=15):
-    request = Request(base + path)
-    if payload is not None:
-        request.data = json.dumps(payload).encode()
-        request.add_header("Content-Type", "application/json")
-    try:
-        with urlopen(request, timeout=timeout) as response:
-            if decode:
-                return json.load(response)
-    except HTTPError as exc:
-        with exc:
-            detail = exc.read().decode(errors="replace")
-        raise RuntimeError(f"{request.get_method()} {path}: HTTP {exc.code}: {detail}") from exc
-
-
 def workflow(klein, seed, prefix):
-    graph = {}
-
-    def add(kind, **inputs):
-        node_id = str(len(graph) + 1)
-        graph[node_id] = {"class_type": kind, "inputs": inputs}
-        return [node_id, 0]
-
-    model = add(
-        "UNETLoader",
-        unet_name="flux-2-klein-4b.safetensors" if klein else "z_image_turbo_bf16.safetensors",
-        weight_dtype="default",
-    )
-    clip = add("CLIPLoader", clip_name="qwen_3_4b.safetensors", type="flux2" if klein else "lumina2")
-    positive = add("CLIPTextEncode", clip=clip, text=PROMPT)
-    vae = add("VAELoader", vae_name="flux2-vae.safetensors" if klein else "ae.safetensors")
-    dimensions = {"width": SIZE, "height": SIZE}
-    if klein:
-        latent = add("EmptyFlux2LatentImage", **dimensions, batch_size=1)
-        sigmas = add("Flux2Scheduler", **dimensions, steps=4)
-        noise = add("RandomNoise", noise_seed=seed)
-        guider = add("BasicGuider", model=model, conditioning=positive)
-        sampler = add("KSamplerSelect", sampler_name="euler")
-        samples = add("SamplerCustomAdvanced", noise=noise, guider=guider, sampler=sampler,
-                      sigmas=sigmas, latent_image=latent)
-    else:
-        latent = add("EmptySD3LatentImage", **dimensions, batch_size=1)
-        model = add("ModelSamplingAuraFlow", model=model, shift=3.0)
-        negative = add("ConditioningZeroOut", conditioning=positive)
-        samples = add("KSampler", model=model, positive=positive, negative=negative,
-                      latent_image=latent, seed=seed, steps=9, cfg=1.0,
-                      sampler_name="euler", scheduler="simple", denoise=1.0)
-    images = add("VAEDecode", samples=samples, vae=vae)
-    add("SaveImage", images=images, filename_prefix=prefix)
-    return graph
+    return model_graph('flux2-klein-4b' if klein else 'z-image-turbo', PROMPT, seed, prefix)
 
 
 def memory(gpu):
