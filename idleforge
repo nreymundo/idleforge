@@ -122,7 +122,7 @@ p = Path('/control/draining')
 if p.exists():
     print('Draining for', int(time.time() - p.stat().st_mtime), 'seconds; no automatic cancellation')
 ''')
-        if backend == 'comfyui_auto':
+        if 'comfyui_auto' in backend.splitlines():
             run('docker', 'exec', 'idleforge-inference', 'python', '-c', '''
 import json, urllib.request
 q = json.load(urllib.request.urlopen('http://127.0.0.1:18188/queue', timeout=3))
@@ -191,9 +191,9 @@ def main():
         if args != ['--force']:
             parser.error('Use unload --force to cancel running and queued GPU work')
         lease = run('docker', 'ps', '-q', '--filter', 'label=local.ai.lease',
-                    '--filter', 'name=^/idleforge-inference$', capture=True).strip()
+                    '--filter', 'name=^/idleforge-inference(-qwen4)?$', capture=True).split()
         if lease:
-            run('docker', 'kill', lease)
+            run('docker', 'kill', *lease)
         else:
             print('No GPU backend running')
         return

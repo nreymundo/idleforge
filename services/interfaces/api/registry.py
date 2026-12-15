@@ -201,11 +201,12 @@ def unload_model(model_id: str):
     else:
         running = _running()
         if not _can_unload(entry):
-            if _route(entry) not in running:
-                return {"id": canonical, "state": "unloaded"}
             # Drain the lease proxy, never call llama-swap's destructive unload.
             route = _route(entry)
-            if running[route] != "ready":
+            if route not in running:
+                if route != "qwen4" or route != _gateway_status()["gpu"].get("parked"):
+                    return {"id": canonical, "state": "unloaded"}
+            elif running[route] != "ready":
                 raise HTTPException(409, "Backend is not ready to drain")
             _request("POST", "/idleforge/release/" + quote(route, safe=""))
             return {"id": canonical, "state": "draining", "level": "backend"}

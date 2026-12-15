@@ -48,6 +48,12 @@ Set `IDLEFORGE_API_KEYS` before enabling LAN access: an empty setting gives ever
 
 ## Configuration
 
+`qwen4` (`fast`) offloads nearly all experts to RAM. `qwen4-balanced` caches 3,072 experts on GPU; `qwen4-full` uses the original automatic allocation. All three share one checkpoint. Run `./idleforge setup` before upgrading; refresh custom router and Basalt copies as well.
+
+Only one GPU backend serves requests. After its route closes, `qwen4` waits up to ten seconds for a switch. If a compatible media backend starts, Qwen can stay warm for ten minutes without a relay. The manager reuses it on return, or evicts it for another LLM, gaming, explicit unload or insufficient free GPU memory. `./idleforge api status` distinguishes `gpu.parked` from active routes. CPU speech stays independent.
+
+`QWEN_AUDIO_FREE_MIB` and `QWEN_COMFY_FREE_MIB` set minimum free VRAM before starting GPU audio or ComfyUI alongside parked Qwen (defaults 16384 and 24576 MiB). Set either to 0 to require eviction. These are admission thresholds, not limits on later allocations. Budget for peak usage plus headroom: all ComfyUI graphs share one route, so disable sharing for workloads that may need the whole card. Media backends still drain and unload on switch.
+
 Setup creates directories and a private `.env` from [.env.example](.env.example) without replacing existing settings. Keep local overrides under `local/`.
 
 - Set `CUDA_ARCHITECTURES` for the audio.cpp build (compute capability 8.6 becomes `86-real`; default `120-real`). This does not guarantee every backend supports your GPU. Set `PAUSE_FOR_GAMES=0` to disable game detection.

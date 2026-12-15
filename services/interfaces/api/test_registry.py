@@ -32,6 +32,9 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(entries["test-image"]["backend"], "comfyui")
         self.assertEqual(entries["kokoro"]["files"], ["audio/tts/Kokoro/kokoro-82m-multilingual-q8_0.gguf"])
         self.assertEqual(entries["qwen4"]["aliases"], ["fast"])
+        for profile in ("qwen4-balanced", "qwen4-full"):
+            self.assertEqual(entries[profile]["files"], entries["qwen4"]["files"])
+            self.assertEqual(entries[profile]["aliases"], [])
 
     def test_slash_id_load_is_dispatched_and_blocked_while_gaming(self):
         app = FastAPI()
@@ -53,6 +56,15 @@ class RegistryTests(unittest.TestCase):
              patch.object(registry, "_request") as upstream:
             result = registry.unload_model("fast")
         self.assertEqual(result["state"], "draining")
+        upstream.assert_called_once_with("POST", "/idleforge/release/qwen4")
+
+    def test_parked_unload_does_not_release_active_media(self):
+        entry = {"id": "qwen4", "aliases": ["fast"], "backend": "router"}
+        with patch.object(registry, "catalog", return_value=[entry]), \
+             patch.object(registry, "_running", return_value={"comfyui_auto": "ready"}), \
+             patch.object(registry, "_gateway_status", return_value={"gpu": {"parked": "qwen4"}}), \
+             patch.object(registry, "_request") as upstream:
+            self.assertEqual(registry.unload_model("fast")["state"], "draining")
         upstream.assert_called_once_with("POST", "/idleforge/release/qwen4")
 
     def test_gpu_audio_unload_does_not_start_an_inactive_backend(self):

@@ -40,6 +40,9 @@ func status(w http.ResponseWriter, state string) {
 	}
 	gaming := state == "blocked" || state == "draining"
 	gpu := map[string]any{"available": state == "available", "state": state}
+	if _, err := os.Stat("/control/parked-qwen4"); err == nil && state != "unknown" {
+		gpu["parked"] = "qwen4"
+	}
 	if gaming {
 		gpu["reason"] = "gaming_active"
 	}
@@ -135,6 +138,9 @@ func runGateway() {
 			return
 		}
 		conn, err := net.DialTimeout("unix", "/tmp/release-"+model, time.Second)
+		if err != nil && model == "qwen4" {
+			conn, err = net.DialTimeout("unix", "/control/evict-qwen4", time.Second)
+		}
 		if err != nil {
 			w.WriteHeader(http.StatusConflict)
 			return

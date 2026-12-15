@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -23,6 +24,7 @@ func serve(lease *os.File, target string, transport http.RoundTripper, listeners
 	proxy.Transport = transport
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	var release atomic.Bool
 	// A release request closes admission exactly like the manager's drain byte.
 	// The model-specific socket lives only in the router container's /tmp.
 	if model := os.Getenv("LEASE_MODEL"); model != "" {
@@ -35,6 +37,7 @@ func serve(lease *os.File, target string, transport http.RoundTripper, listeners
 		defer control.Close()
 		go func() {
 			if conn, err := control.Accept(); err == nil {
+				release.Store(true)
 				stop()
 				conn.Close()
 			}
@@ -67,6 +70,9 @@ func serve(lease *os.File, target string, transport http.RoundTripper, listeners
 	<-ctx.Done()
 	if err := server.Shutdown(context.Background()); err != nil {
 		log.Print(err)
+	}
+	if os.Getenv("LEASE_MODEL") == "qwen4" && !release.Load() {
+		lease.Write([]byte("P"))
 	}
 	lease.Close()
 }

@@ -52,6 +52,8 @@ services:
     environment:
       BACKEND_USER: ${PUID:-1000}:${PGID:-1000}
       PAUSE_FOR_GAMES: ${PAUSE_FOR_GAMES:-1}
+      QWEN_AUDIO_FREE_MIB: ${QWEN_AUDIO_FREE_MIB:-16384}
+      QWEN_COMFY_FREE_MIB: ${QWEN_COMFY_FREE_MIB:-24576}
       BASALT_CONFIG_DIR: ${BASALT_CONFIG_DIR:-services/llm/basalt}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

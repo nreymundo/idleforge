@@ -61,6 +61,8 @@ Use a job for slow generations or when the client may time out. Submit once. Ove
 
 Inference starts backends on demand. Only warm or release one when requested: POST `models/{id}/load` or `models/{id}/unload` with `{}`. Image and audio warmup may only start the backend. Image unload drains shared ComfyUI; `draining` is not yet unloaded. Never force unload, restart services, bypass the manager or disable gaming protection as a retry strategy.
 
+`GET status` may report an idle model in `gpu.parked` outside `running`. It consumes VRAM but cannot execute until it reacquires the lease. Explicit unload by that ID also releases parked weights.
+
 - `401/403`: check the configured identity and required scopes. Submission needs `jobs` and `inference`; downloads need `artifacts`; lifecycle needs `models:manage`.
 - `409/429`: inspect the error and queue; distinguish conflicting names or missing weights from temporary contention. Respect `Retry-After`.
 - `503 gaming_active`: defer GPU work. Offer CPU speech or transcription when applicable. Do not spin on retries.

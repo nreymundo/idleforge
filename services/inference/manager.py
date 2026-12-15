@@ -13,23 +13,92 @@ import docker
 from docker.types import DeviceRequest, Mount
 
 
-CONFIGS = {'qwen4': 'config.json', 'qwen38-flash': 'qwen38-flash.json', 'glm53': 'glm53.json'}
+CONFIGS = {'qwen4': 'config.json', 'qwen4-balanced': 'qwen4-balanced.json',
+           'qwen4-full': 'qwen4-full.json', 'qwen38-flash': 'qwen38-flash.json', 'glm53': 'glm53.json'}
+BUDGETS = {'audiocpp_auto': int(os.getenv('QWEN_AUDIO_FREE_MIB', '0')),
+           'comfyui_auto': int(os.getenv('QWEN_COMFY_FREE_MIB', '0'))}
 LABEL = 'local.ai.lease'
 endpoint = Path('/control/lease')
-client = docker.from_env()
-# Sibling containers need host paths, not paths inside this container.
-manager = client.containers.get(socket.gethostname())
-ROOT = Path(manager.labels['com.docker.compose.project.working_dir'])
-project = manager.labels['com.docker.compose.project']
-transport = next(m['Name'] for m in manager.attrs['Mounts'] if m['Destination'] == '/transport')
 drain = Path('/control/draining')
+parked_marker = Path('/control/parked-qwen4')
+
+
+class WarmQwen:
+    backend = None
+    expires = 0
+    listener = None
+
+    def park(self, backend):
+        self.backend = backend
+        # A route exit may just be llama-swap's idle timeout, not a swap.
+        self.expires = time.monotonic() + 10
+        self.next_health = 0
+        self.sharing = False
+        parked_marker.touch()
+        print('Parked qwen4 without a relay')
+
+    def evict(self):
+        if self.backend is not None:
+            print('Evicting parked qwen4')
+            self.backend.stop(timeout=30)
+            self.backend.remove()
+            self.backend = None
+            parked_marker.unlink(missing_ok=True)
+
+    def maintain(self):
+        if self.listener and select.select([self.listener], [], [], 0)[0]:
+            conn, _ = self.listener.accept()
+            with conn:
+                self.evict()
+        if self.backend is None:
+            return
+        now = time.monotonic()
+        if now >= self.expires or blocked(os.getenv('PAUSE_FOR_GAMES')):
+            self.evict()
+        elif now >= self.next_health:
+            self.next_health = now + 5
+            self.backend.reload()
+            if self.backend.status != 'running':
+                self.evict()
+
+    def prepare(self, model):
+        self.maintain()
+        if self.backend is None:
+            return None
+        self.backend.reload()
+        if self.backend.status == 'running' and self.backend.attrs['State']['Health']['Status'] == 'healthy':
+            if model == 'qwen4':
+                backend, self.backend = self.backend, None
+                parked_marker.unlink(missing_ok=True)
+                print('Reusing qwen4')
+                return backend
+            required = BUDGETS.get(model, 0)
+            if required > 0:
+                try:
+                    result = self.backend.exec_run(['nvidia-smi', '-i', '0', '--query-gpu=memory.free',
+                                                    '--format=csv,noheader,nounits'])
+                    if result.exit_code == 0 and int(result.output) >= required:
+                        if not self.sharing:
+                            self.expires = time.monotonic() + 600
+                            self.sharing = True
+                        return None
+                except (ValueError, docker.errors.DockerException):
+                    pass  # Unknown headroom is not permission to share.
+        self.evict()
+        return None
+
+
+warm = WarmQwen()
 
 
 def cleanup():
     for relay in client.containers.list(all=True, filters={'label': 'local.ai.relay=' + project}):
         relay.remove(force=True)
     Path('/transport/backend').unlink(missing_ok=True)
+    parked = warm.backend.id if warm.backend else None
     for backend in client.containers.list(all=True, filters={'label': LABEL}):
+        if backend.id == parked:
+            continue
         print('Releasing', backend.name)
         if backend.labels.get(LABEL) == 'comfyui_auto':
             # POST /prompt returns before generation ends. The router's lease
@@ -43,6 +112,7 @@ def cleanup():
                     queue = json.loads(result.output)
                     if not queue['queue_running'] and not queue['queue_pending']:
                         break
+                warm.maintain()
                 time.sleep(2)
                 backend.reload()
         backend.stop(timeout=30)
@@ -62,6 +132,13 @@ def serve(conn):
         print('Rejected GPU lease during Wine/Proton session:', model)
         conn.sendall(b'G')
         return
+    backend = warm.prepare(model)
+    if backend is None:
+        backend = start(model, speech, visual)
+    proxy(conn, model, backend, visual, speech)
+
+
+def start(model, speech, visual):
     print('Starting', model)
     if speech:
         image, args = 'idleforge-audio-tts', ['--ui']
@@ -85,15 +162,21 @@ def serve(conn):
                   Mount('/state/config.json', str(ROOT / os.environ['BASALT_CONFIG_DIR'] / CONFIGS[model]), type='bind', read_only=True),
                   Mount('/models', str(ROOT / 'models/llm/basalt'), type='bind', read_only=True)]
         check = ['CMD-SHELL', 'curl -fsS http://127.0.0.1:18081/health | grep -Eq \'"loaded"[[:space:]]*:[[:space:]]*true\'']
-    backend = client.containers.run(
-        image, args, name='idleforge-inference', labels={LABEL: model}, detach=True,
+    name = 'idleforge-inference-qwen4' if model == 'qwen4' else 'idleforge-inference'
+    return client.containers.run(
+        image, args, name=name, labels={LABEL: model}, detach=True,
         init=True, stop_signal='SIGINT' if visual else 'SIGTERM',
         network_mode='none', user=os.environ['BACKEND_USER'], environment={'HOME': '/cache' if visual else '/tmp'},
         device_requests=[DeviceRequest(count=-1, capabilities=[['gpu']])], mounts=mounts,
         healthcheck={'test': check, 'interval': 2_000_000_000, 'start_period': 180_000_000_000})
+
+
+def proxy(conn, model, backend, visual, speech):
     ready = False
     while not select.select([conn], [], [], 1)[0]:
+        warm.maintain()
         if blocked(os.getenv('PAUSE_FOR_GAMES')):
+            warm.evict()
             print('Gaming session detected; draining', model)
             drain.write_text(model)
             if ready:
@@ -131,6 +214,9 @@ def serve(conn):
                 return
             conn.sendall(b'1')
             ready = True
+    # Only a graceful proxy shutdown after draining requests can park a model.
+    if ready and model == 'qwen4' and conn.recv(1) == b'P' and any(v > 0 for v in BUDGETS.values()):
+        warm.park(backend)
 
 
 def serve_policy(listener):
@@ -154,28 +240,52 @@ def shutdown(*_):
     raise SystemExit
 
 
-signal.signal(signal.SIGTERM, shutdown)
-endpoint.unlink(missing_ok=True)
-cleanup()
-policy = endpoint.with_name('status')
-policy.unlink(missing_ok=True)
-listener = socket.socket(socket.AF_UNIX)
-listener.bind(str(policy))
-policy.chmod(0o666)
-listener.listen(32)
-threading.Thread(target=serve_policy, args=(listener,), daemon=True).start()
-# One connection owns the GPU until llama-swap exits its child. Finish cleanup
-# before accepting the next lease, including after a router crash.
-with socket.socket(socket.AF_UNIX) as server:
-    server.bind(str(endpoint))
-    endpoint.chmod(0o666)
-    server.listen(4)
-    while True:
-        conn, _ = server.accept()
-        with conn:
-            try:
-                serve(conn)
-            except (OSError, UnicodeError, docker.errors.DockerException):
-                traceback.print_exc()
-            finally:
-                cleanup()
+def main():
+    global client, ROOT, project, transport
+    client = docker.from_env()
+    manager = client.containers.get(socket.gethostname())
+    # Sibling containers need host paths, not paths inside this container.
+    ROOT = Path(manager.labels['com.docker.compose.project.working_dir'])
+    project = manager.labels['com.docker.compose.project']
+    transport = next(m['Name'] for m in manager.attrs['Mounts'] if m['Destination'] == '/transport')
+    parked_marker.unlink(missing_ok=True)
+    signal.signal(signal.SIGTERM, shutdown)
+    endpoint.unlink(missing_ok=True)
+    cleanup()
+    policy = endpoint.with_name('status')
+    policy.unlink(missing_ok=True)
+    listener = socket.socket(socket.AF_UNIX)
+    listener.bind(str(policy))
+    policy.chmod(0o666)
+    listener.listen(32)
+    threading.Thread(target=serve_policy, args=(listener,), daemon=True).start()
+    # Only this thread changes residency. Eviction never grants another lease.
+    with socket.socket(socket.AF_UNIX) as server, socket.socket(socket.AF_UNIX) as evict:
+        path = endpoint.with_name('evict-qwen4')
+        path.unlink(missing_ok=True)
+        evict.bind(str(path))
+        path.chmod(0o666)
+        evict.listen(4)
+        server.bind(str(endpoint))
+        endpoint.chmod(0o666)
+        server.listen(4)
+        warm.listener = evict
+        try:
+            while True:
+                warm.maintain()
+                if not select.select([server], [], [], 1)[0]:
+                    continue
+                conn, _ = server.accept()
+                with conn:
+                    try:
+                        serve(conn)
+                    except (OSError, UnicodeError, docker.errors.DockerException):
+                        traceback.print_exc()
+                    finally:
+                        cleanup()
+        finally:
+            warm.evict()
+
+
+if __name__ == '__main__':
+    main()
