@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 import httpx
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import HTTPException, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from common import ROOT, UPSTREAM, principal
@@ -21,7 +21,6 @@ from store import artifact, register
 sys.path.insert(0, str(ROOT / 'scripts'))
 import visual
 
-router = APIRouter()
 log = logging.getLogger(__name__)
 BASE = UPSTREAM.rstrip('/') + '/comfyui'
 SLUG = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}')
@@ -238,7 +237,6 @@ def _workflow_view(slug, spec):
                            for name, target in spec.parameters.items()}}
 
 
-@router.get('/idleforge/v1/workflows')
 def list_workflows():
     workflows = []
     for path in sorted((ROOT / 'workflows' / 'comfyui').glob('*.json')):
@@ -250,8 +248,6 @@ def list_workflows():
     return {'workflows': workflows}
 
 
-@router.get('/idleforge/v1/workflows/{slug}')
-@router.get('/idleforge/v1/workflows/{slug}/schema')
 def workflow_schema(slug: str):
     return _workflow_view(slug, _load_workflow(slug))
 
@@ -296,7 +292,7 @@ def _output_path(image, directory):
     return path
 
 
-def _execute(owner, nodes, directory, wait, response_format):
+def _execute(owner, nodes, directory, wait, response_format, metadata=None):
     try:
         elapsed, images = visual.run_graph(BASE, nodes, RUN_TIMEOUT, wait=wait)
         if not 1 <= len(images) <= 4:
@@ -317,7 +313,7 @@ def _execute(owner, nodes, directory, wait, response_format):
         raise HTTPException(502, 'ComfyUI image generation failed') from exc
     data = []
     for path in paths:
-        record = artifact(owner, path)
+        record = artifact(owner, path, metadata=metadata)
         image = {'artifact_id': record['id'], 'seconds': round(elapsed, 3)}
         if response_format == 'b64_json':
             image['b64_json'] = base64.b64encode(path.read_bytes()).decode('ascii')
@@ -384,11 +380,6 @@ def _run_image(owner, body, reference=None):
     return {'created': created, 'data': data}
 
 
-@router.post('/v1/images/generations')
-def generate_images(body: Generation, request: Request):
-    return _run_image(principal(request), body)
-
-
 def _upload_reference(image: UploadFile) -> str:
     size = image.size if image.size is not None else image.file.seek(0, 2)
     image.file.seek(0)
@@ -423,34 +414,6 @@ def _upload_reference(image: UploadFile) -> str:
     return f'idleforge-api/{filename}'
 
 
-@router.post('/v1/images/edits')
-def edit_images(request: Request, image: Annotated[UploadFile, File()], prompt: Annotated[str, Form()],
-                model: Annotated[str | None, Form()] = None, size: Annotated[str | None, Form()] = None,
-                n: Annotated[int, Form()] = 1, seed: Annotated[int | None, Form()] = None,
-                steps: Annotated[int | None, Form()] = None, wait: Annotated[Wait, Form()] = 'fail',
-                response_format: Annotated[ResponseFormat, Form()] = 'b64_json',
-                user: Annotated[str | None, Form()] = None,
-                mask: Annotated[UploadFile | None, File()] = None):
-    if mask is not None:
-        raise HTTPException(422, 'Masked image edits are not supported by the configured models')
-    try:
-        body = Generation(model=model, prompt=prompt, size=size, n=n, seed=seed, wait=wait,
-                          response_format=response_format, user=user, params={'steps': steps})
-    except ValidationError as exc:
-        raise HTTPException(422, 'Invalid image edit options') from exc
-    _model_slug(body, reference=True)
-    reference = _upload_reference(image)
-    try:
-        result = _run_image(principal(request), body, reference)
-    except HTTPException as exc:
-        # A gateway failure may have happened after submission, with LoadImage still pending.
-        if exc.status_code not in {502, 503, 504}:
-            _remove_reference(reference)
-        raise
-    _remove_reference(reference)
-    return result
-
-
 def _remove_reference(reference):
     try:
         (ROOT / 'inputs' / 'images' / reference).unlink(missing_ok=True)
@@ -458,7 +421,6 @@ def _remove_reference(reference):
         log.warning('Could not remove temporary ComfyUI reference %s', reference, exc_info=True)
 
 
-@router.post('/idleforge/v1/workflows/{slug}/run')
 def run_workflow(slug: str, request: Request, body: WorkflowOptions | None = None):
     options = body.model_dump() if body is not None else {}
     return _run_workflow(principal(request), WorkflowRun(workflow=slug, **options))

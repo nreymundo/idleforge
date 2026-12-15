@@ -9,7 +9,10 @@ from fastapi.security import HTTPBearer
 from starlette.exceptions import HTTPException
 
 import audio
-import images
+import assets
+import engine
+import public_images
+import workflow_store
 import openai_routes
 import registry
 import store
@@ -65,5 +68,5 @@ async def unavailable(request, exc):
     return await error(request, HTTPException(502, 'Inference service unavailable'))
 
 
-for module in (openai_routes, images, registry, audio, store):
+for module in (openai_routes, public_images, assets, engine, workflow_store, registry, audio, store):
     app.include_router(module.router, dependencies=[Depends(authenticate)])

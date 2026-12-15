@@ -14,7 +14,7 @@ COMPOSE = ['docker', 'compose']
 ALL = COMPOSE + ['--profile', '*']
 BACKENDS = {'comfyui': 'visual/comfyui', 'basalt': 'llm/basalt'}
 DIRS = '''models/audio/tts/Kokoro models/audio/stt models/audio/diarization models/audio/music
-models/audio/effects models/visual models/llm/basalt data/audio/voices data/comfyui/default/workflows
+models/audio/effects models/visual models/visual/controlnet models/visual/embeddings models/llm/basalt data/audio/voices data/comfyui/default/workflows
 workflows/comfyui data/heiss data/caddy/config data/caddy/data cache/comfyui/temp cache/heiss
 data/open-webui cache/open-webui data/api
 inputs/images inputs/audio inputs/video inputs/documents outputs/images outputs/audio outputs/video

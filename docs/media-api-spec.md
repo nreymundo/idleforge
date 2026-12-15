@@ -17,7 +17,7 @@ The default is a trusted single-user workstation. **Without `IDLEFORGE_API_KEYS`
 
 `qwen4` (`fast`) is the low-VRAM preset. `qwen4-balanced` and `qwen4-full` use the same weights with larger GPU expert caches. Only `qwen4` can stay loaded without a lease during media jobs. `GET /idleforge/v1/status` reports it in `gpu.parked`, not `running`; explicit unload also releases a parked model.
 
-Set a custom OpenAI endpoint for chat with model `qwen4` or its alias `fast`. For the installed Hermes OpenAI image and speech providers, merge these fields into the corresponding private configuration sections. Set `IDLEFORGE_CLIENT_KEY` and `VOICE_TOOLS_OPENAI_KEY` in Hermes' environment; SDK clients need a nonempty value even in unkeyed mode. Do not reuse a cloud key. Set the image model selector to the custom slug `flux2-klein-9b` rather than a GPT Image quality tier.
+Set a custom OpenAI endpoint for chat with model `qwen4` or its alias `fast`. For the installed Hermes OpenAI image and speech providers, merge these fields into the corresponding private configuration sections. Set `IDLEFORGE_CLIENT_KEY` and `VOICE_TOOLS_OPENAI_KEY` in Hermes' environment; SDK clients need a nonempty value even in unkeyed mode. Do not reuse a cloud key. Set the image model selector to the custom slug `general-generation` rather than a GPT Image quality tier.
 
 ```yaml
 image_gen:
@@ -41,7 +41,7 @@ Use a client timeout long enough for cold starts. Standard providers don't autom
 ./idleforge api models/qwen4/load --json '{}'
 ./idleforge api models/qwen4/unload --json '{}'
 ./idleforge api /v1/audio/speech --json '{"model":"kokoro","voice":"af_heart","input":"Hello","response_format":"wav"}' > hello.wav
-./idleforge api /v1/images/generations --json '{"model":"flux2-klein-9b","prompt":"Snow in a pine forest","seed":42,"response_format":"url"}'
+./idleforge api workflows/general-generation/run --json '{"prompt":"Snow in a pine forest","quality":"medium","overrides":{"seed":42}}'
 ./idleforge api jobs --json '{"kind":"image","payload":{"model":"z-image-base","prompt":"Snow in a pine forest"}}'
 ./idleforge api jobs/JOB_ID
 ./idleforge api artifacts/ARTIFACT_ID/content > result.png
@@ -49,10 +49,10 @@ Use a client timeout long enough for cold starts. Standard providers don't autom
 
 ## OpenAI routes
 
-- `GET /v1/models` and `/v1/models/{id}` return model objects, including configured but missing weights. Optional `kind` filter. Check `installed` before selecting a model.
+- `GET /v1/models` and `/v1/models/{id}` expose only installed, published workflows for images. Filter with `kind=image`. Physical image models and installation status remain in the native catalog. Other model kinds retain their existing metadata.
 - `POST /v1/chat/completions`, `/v1/completions`, `/v1/responses`: forwarded to the configured router, including streaming and backend-supported tool calls. Responses support depends on the selected backend; no server-side conversation store. `/v1/embeddings` and `/v1/audio/translations` are passthrough routes, not supported by the stock backends.
 - `POST /v1/audio/transcriptions`: multipart `file` and `model`. `/v1/audio/speech`: JSON; MP3 by default for ordinary requests, plus Opus, FLAC, AAC, WAV and PCM. Use WAV or PCM for native streaming. `save:true` persists WAV; add `response_format:json` for artifact metadata. Custom saved voices require a GPU speech model.
-- `POST /v1/images/generations`: prompt, model, optional seed, size, `n` (1-4), `params.steps`. Returns completed `data` with inline `b64_json` by default, or explicit `response_format:url`. `/v1/images/edits` accepts one multipart `image` and prompt; use a reference-capable model. No masks or variations. Unsupported OpenAI products are not emulated.
+- `POST /v1/images/generations` (JSON) and `/v1/images/edits` (multipart with one `image`): `prompt`, purpose-based `model`, `quality` (auto/low/medium/high), `size` (auto/1024x1024/1536x1024/1024x1536), `n` (1-4), `user`, `output_format` (png/jpeg/webp), `output_compression` (0-100 for JPEG/WebP), `background:auto`. Completed `data[].b64_json` only. No masks, moderation controls, streaming or native fields. See [migration and authoring](image-workflows.md).
 
 ## Native operations
 
@@ -60,7 +60,9 @@ Paths below are relative to `/idleforge/v1`.
 
 - `GET status`, `resources`, `backends`, `capabilities`, `models`, `models/{id}`, `models/{id}/capabilities`. File presence is not a hash check. GPU admission and router readiness do not imply a specific checkpoint is resident.
 - `POST models/{id}/load` warms the route, not lazy image/audio weights. `POST models/{id}/unload` releases audio weights or requests graceful lease drain. Releasing a ComfyUI model affects the **shared** backend; queued backend work finishes before shutdown. New work can bring the backend back. No forced unload API. CPU speech remains independent of the gaming guard.
-- `GET workflows`, `workflows/{slug}/schema`, `POST workflows/{slug}/run`. Save reviewed API-format descriptors in `workflows/comfyui/<slug>.json` with `reviewed: true`, a `graph` object and `parameters` mapping names to e.g. `{"kind":"prompt","node":"3","input":"text"}`. Supported kinds: prompt, seed, width, height, steps. Use `params` for named overrides. Raw UI exports and arbitrary client graphs are not executable.
+- `GET assets` filters by `type`, `workflow`, `architecture`, `compatible_with`, `installed`. `GET assets/{id}`, `assets/{id}/compatible-models`. Installation checks file size, not hashes.
+- `GET workflows`, `workflows/{slug}`, `workflows/{slug}/schema`, `workflows/{slug}/assets`. `POST workflows/{slug}/resolve` validates the same body as `/run` without inference. Send `prompt`, optional `quality`, `size`, `n`, `overrides`, `image` (owned `artifact:ID` for edits), `wait`, `response_format`. Check `valid` and `missing_assets`; invalid overrides return 422. Legacy reviewed graphs use `params` and `/run` only.
+- Admin: `POST workflows` with `id`, `extends`, optional `description`, `overrides`; `PATCH workflows/{slug}` while private; `POST workflows/{slug}/publish` or `/unpublish`; `DELETE workflows/{slug}`. New definitions are private snapshots. See [examples](image-workflows.md).
 - `GET voices`, `voices/{name}`, `POST voices/design` with `name, description, preview_text?`, `POST voices/clone` with `name, reference, transcript, model?`. Stage WAV references under `inputs/audio` and pass e.g. `audio/sample.wav`. Names cannot overwrite existing voices. For speech, use the resulting name as `voice`.
 - `POST audio/music`, `audio/sfx` with `prompt, duration_seconds?, seed?`; `audio/alignments` with multipart WAV and text; `GET recipes`, `POST recipes/run` with `recipe, models, request`.
 - `POST jobs` accepts `{kind,payload}` and optional `Idempotency-Key`. Kinds: `image`, `workflow`, `voice.design`, `voice.clone`, `audio.music`, `audio.sfx`, `audio.align`, `recipe.run`. Workflow payloads include `workflow`; alignment jobs use `audio_base64`. `GET jobs`, `jobs/{id}`, `jobs/{id}/events`, `queue`; `DELETE jobs/{id}` cancels queued jobs only. Queued work survives restarts; interrupted running jobs fail without replay. Check outputs before retrying. `GET artifacts`, `artifacts/{id}`, `artifacts/{id}/content` retrieve saved results.

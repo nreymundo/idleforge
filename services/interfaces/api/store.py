@@ -61,6 +61,8 @@ CREATE TABLE IF NOT EXISTS artifacts (
     UNIQUE(owner, path)
 );
 CREATE INDEX IF NOT EXISTS artifacts_owner_created ON artifacts(owner, created_at DESC, id DESC);
+CREATE TABLE IF NOT EXISTS image_metadata (artifact_id TEXT PRIMARY KEY REFERENCES artifacts(id), plan TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS workflow_snapshots (job_id TEXT PRIMARY KEY REFERENCES jobs(id), definition TEXT NOT NULL);
 """
 
 
@@ -139,7 +141,18 @@ def _run() -> None:
         result = error = None
         try:
             handler = _handlers[job["kind"]]
-            result = _json(handler(job["owner"], json.loads(job["payload"])))
+            payload = json.loads(job["payload"])
+            if job['kind'] == 'workflow':
+                with _connect() as db:
+                    snapshot = db.execute('SELECT definition FROM workflow_snapshots WHERE job_id=?', (job['id'],)).fetchone()
+            else:
+                snapshot = None
+            if snapshot:
+                import engine
+                result = _json(engine.run(job['owner'], payload.pop('workflow'), {'wait': 'queue', **payload},
+                                          snapshot=json.loads(snapshot['definition'])))
+            else:
+                result = _json(handler(job['owner'], payload))
         except HTTPException as exc:
             error = exc.detail if isinstance(exc.detail, str) else "Job handler rejected the request"
         except Exception:
@@ -226,6 +239,19 @@ def _enqueue(owner: str, body: JobRequest, key: str | None) -> dict:
             "VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)",
             (job_id, owner, body.kind, payload, key, stamp, stamp),
         )
+        if body.kind == 'workflow':
+            import engine
+            slug = body.payload.get('workflow')
+            if not isinstance(slug, str):
+                raise HTTPException(422, 'Missing workflow ID')
+            try:
+                spec = engine.get(slug, owner)
+            except HTTPException as exc:
+                if exc.status_code != 404:
+                    raise
+                engine.images._load_workflow(slug)
+            else:
+                db.execute('INSERT INTO workflow_snapshots VALUES (?,?)', (job_id, _json(spec)))
         _event(db, job_id, "queued", stamp)
         result = _job(_owned_job(db, owner, job_id))
     _wake.set()
@@ -240,6 +266,10 @@ def create_job(
 ):
     if body.kind not in _handlers:
         raise HTTPException(422, "Unknown job kind")
+    if body.kind == 'workflow' and ('image' in body.payload or
+                                    isinstance(body.payload.get('overrides'), dict) and 'controlnet' in body.payload['overrides']):
+        from common import require
+        require(request, 'artifacts')
     return _enqueue(principal(request), body, idempotency_key)
 
 
@@ -316,7 +346,7 @@ def _artifact_view(row) -> dict:
     }
 
 
-def artifact(owner: str, path: Path) -> dict:
+def artifact(owner: str, path: Path, *, metadata=None) -> dict:
     _, relative = _artifact_path(path)
     name = relative.as_posix()
     mime_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
@@ -326,7 +356,10 @@ def artifact(owner: str, path: Path) -> dict:
             "ON CONFLICT(owner, path) DO NOTHING",
             (uuid4().hex, owner, name, mime_type, _now()),
         )
-        return _artifact_view(db.execute("SELECT * FROM artifacts WHERE owner=? AND path=?", (owner, name)).fetchone())
+        record = _artifact_view(db.execute("SELECT * FROM artifacts WHERE owner=? AND path=?", (owner, name)).fetchone())
+        if metadata is not None:
+            db.execute('INSERT INTO image_metadata VALUES (?,?)', (record['id'], _json(metadata)))
+        return record
 
 
 def _owned_artifact(owner: str, artifact_id: str):
@@ -349,7 +382,12 @@ def list_artifacts(request: Request, limit: PageSize = 50, offset: Offset = 0):
 
 @router.get("/artifacts/{artifact_id}")
 def get_artifact(artifact_id: str, request: Request):
-    return _artifact_view(_owned_artifact(principal(request), artifact_id))
+    result = _artifact_view(_owned_artifact(principal(request), artifact_id))
+    with _connect() as db:
+        row = db.execute('SELECT plan FROM image_metadata WHERE artifact_id=?', (artifact_id,)).fetchone()
+    if row:
+        result['plan'] = json.loads(row['plan'])
+    return result
 
 
 @router.get("/artifacts/{artifact_id}/content")

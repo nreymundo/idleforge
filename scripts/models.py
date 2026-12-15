@@ -39,6 +39,7 @@ def load_inventory():
         raise ValueError("unsupported model inventory version")
     entries = manifest["files"]
     paths = set()
+    ids = set()
     for entry in entries:
         name = entry["path"]
         path = PurePosixPath(name)
@@ -46,6 +47,13 @@ def load_inventory():
                 or len(path.parts) < 2 or name in paths):
             raise ValueError(f"invalid or duplicate model path: {name}")
         paths.add(name)
+        if path.parts[0] == 'visual':
+            asset_id = entry['id']
+            if not re.fullmatch(r'[a-z0-9][a-z0-9_-]*', asset_id) or asset_id in ids:
+                raise ValueError(f'invalid or duplicate asset ID: {asset_id}')
+            ids.add(asset_id)
+            if not entry['type'] or not entry['architecture'] or not isinstance(entry['compatible_models'], list):
+                raise ValueError(f'invalid asset metadata: {name}')
         if type(entry["bytes"]) is not int or entry["bytes"] <= 0:
             raise ValueError(f"invalid model size: {name}")
         if entry.get("sha256") and not re.fullmatch(r"[a-f0-9]{64}", entry["sha256"]):
@@ -55,6 +63,10 @@ def load_inventory():
         if not (entry.get("url") and entry.get("sha256")) and not entry.get("backup"):
             raise ValueError(f"missing recovery or backup metadata: {name}")
     return entries
+
+
+def downloadable(entry):
+    return bool(entry.get('url') and entry.get('sha256') and not entry.get('backup'))
 
 
 def local_file(relative):
@@ -114,14 +126,15 @@ def inspect(entry, command):
     if command == "list":
         recovery = (f"BACKUP REQUIRED: {entry['backup']}" if entry.get("backup")
                     else "download with SHA-256 verification")
-        print(f"{name}\t{entry['bytes']} bytes\t{recovery}"
+        asset = f"\tasset: {entry['id']} ({entry['type']}, {entry['architecture']})" if 'id' in entry else ''
+        print(f"{name}{asset}\t{entry['bytes']} bytes\t{recovery}"
               f"\tlicense: {entry.get('license') or 'unknown'}"
               f"\tsource: {entry.get('url') or entry.get('source') or 'unknown'}"
               f"\tsha256: {entry.get('sha256') or 'unknown'}")
         return
     target, size = local_file(name)
     if size is None:
-        if command == "download" and entry.get("url") and entry.get("sha256") and not entry.get("backup"):
+        if command == "download" and downloadable(entry):
             download(entry, target)
             print(f"DOWNLOADED {name}")
             return
@@ -144,14 +157,22 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("list", "verify", "download"):
         command = commands.add_parser(name)
-        command.add_argument("--category", action="append", metavar="NAME",
-                             help="filter by model category; repeat to select multiple categories")
+        scope = command.add_mutually_exclusive_group()
+        scope.add_argument("--category", action="append", metavar="NAME",
+                           help="filter by model category; repeat to select multiple categories")
+        scope.add_argument("--asset", action="append", metavar="ID",
+                           help="select one visual file by asset ID; repeat for multiple files")
         if name == "download":
             command.add_argument("--missing", action="store_true", required=True,
                                  help="download missing files only; never overwrite existing files")
     args = parser.parse_args()
     try:
         entries = load_inventory()
+        if args.asset:
+            assets = {e['id']: e for e in entries if e['path'].startswith('visual/')}
+            if unknown := set(args.asset) - assets.keys():
+                parser.error(f"unknown assets: {', '.join(sorted(unknown))}")
+            entries = [assets[key] for key in dict.fromkeys(args.asset)]
         categories = {entry["path"].split("/", 1)[0] for entry in entries}
         if unknown := set(args.category or ()) - categories:
             parser.error(f"unknown categories: {', '.join(sorted(unknown))}; choose from {', '.join(sorted(categories))}")

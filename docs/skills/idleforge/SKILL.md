@@ -29,14 +29,22 @@ These reads do not request GPU leases. `installed` means files are present, not 
 Prefer the agent's configured Idleforge provider for ordinary chat, image or speech requests. Use direct API calls for precise controls, workflows, saved voices and durable jobs. Do not trigger both for the same request.
 
 - **Chat:** `POST /v1/chat/completions` with `model` and `messages`; use `stream:true` for SSE. `/v1/responses` depends on the backend. Stock deployments lack embeddings and audio translation.
-- **Images:** `POST /v1/images/generations` returns completed images. Default `data[].b64_json` must be decoded to a file, not printed in chat. Request `response_format:url` for artifact retrieval. For edits, send multipart `image`, `model` and `prompt` to `/v1/images/edits` with a reference-capable model. One image, no mask.
+- **Images:** Discover `GET /v1/models?kind=image`. Select by purpose, never send a checkpoint ID. POST `/v1/images/generations` JSON or `/v1/images/edits` multipart with one `image`, `model` and `prompt`. Quality: auto/low/medium/high. Decode `data[].b64_json` to a file; never print it. Use native workflows for seed, steps, adapters, artifact URLs or queueing.
 - **Speech:** `POST /v1/audio/speech` returns audio bytes. Use `kokoro` for CPU speech when available. Choose WAV or PCM for streaming. For a persistent result use `save:true` and `response_format:json`, then read `artifact.id`.
 - **Transcription:** send multipart `file` and `model` to `/v1/audio/transcriptions`. For timestamp alignment with known text use native `POST audio/alignments` with WAV `file` and `text`.
 
 ```sh
-./idleforge api /v1/images/generations --json '{"model":"flux2-klein-9b","prompt":"An alpine lake at dawn","seed":42,"response_format":"url"}'
+./idleforge api workflows/general-generation/resolve --json '{"prompt":"An alpine lake at dawn","quality":"high","overrides":{"seed":42}}'
 ./idleforge api /v1/audio/speech --json '{"model":"kokoro","voice":"af_heart","input":"Good morning.","save":true,"response_format":"json"}'
 ```
+
+## Customize images
+
+1. GET `workflows`, then `workflows/{slug}/schema`. Check operation, installed state, profiles, allowed models and overrides. Legacy `parameters` graphs only support named `params` on `/run`; never submit a graph.
+2. GET `workflows/{slug}/assets` or `assets?compatible_with=MODEL&type=lora&installed=true` after a model change. Inspect `assets/{id}` for trigger words and recommended strengths. If weights are missing, offer alternatives. Only with explicit permission on the workstation use `./idleforge models download --missing --asset ID`; backup-only files require the owner. Never install nodes or fetch arbitrary URLs.
+3. POST `workflows/{slug}/resolve` with `prompt`, `quality` and `overrides`. Example: `{"prompt":"Studio portrait","overrides":{"model":"juggernaut-xl","loras":{"add":[{"id":"add-detail-xl","strength":0.6}]},"seed":42}}`. Choose installed compatible IDs, not filenames. Use `update` for existing adapters, `remove` with IDs, `replace:[]` to clear. `controlnet` takes prepared control maps via `image:"artifact:ID"` per adapter; edits use a top-level `image` artifact. Use only owned inputs. Check `valid`, warnings and missing assets. Correct errors before running.
+4. POST the same body to `/run`, or submit a `workflow` job with `workflow` added. To preserve the preview seed, copy `resolved.seed` into `overrides.seed`. For repeats inspect `artifacts/{id}` plan, match workflow version and asset hashes, reuse prompt, seed and settings, converting resolved adapter arrays to `replace`. Ask for the original upload if needed.
+5. Only when requested and authorized as admin, POST `workflows` with `{"id":"studio-portrait","extends":"photorealistic-photography","overrides":{"steps":32}}`. Use a descriptive purpose, not a checkpoint. Test the private workflow at every quality before explicit POST `workflows/studio-portrait/publish`. Publishing exposes settings to other users; never save private prompts or references. Unpublish before PATCH. Unregistered checkpoints and loaders require maintainer review, not an API graph upload.
 
 ## Native media
 
@@ -49,7 +57,7 @@ Prefer the agent's configured Idleforge provider for ordinary chat, image or spe
 Use a job for slow generations or when the client may time out. Submit once. Over HTTP, send a unique `Idempotency-Key` and reuse it only for retries of that exact submission. The CLI does not add this header.
 
 ```sh
-./idleforge api jobs --json '{"kind":"image","payload":{"model":"z-image-base","prompt":"An alpine lake at dawn","seed":42}}'
+./idleforge api jobs --json '{"kind":"workflow","payload":{"workflow":"general-generation","prompt":"An alpine lake at dawn","overrides":{"seed":42}}}'
 ```
 
 1. Record the returned `id`. Other kinds: `workflow` (include `workflow` slug in payload), `voice.design`, `voice.clone`, `audio.music`, `audio.sfx`, `audio.align` (inline `audio_base64`) and `recipe.run`.

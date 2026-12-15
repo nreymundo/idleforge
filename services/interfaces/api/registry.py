@@ -268,6 +268,8 @@ def capabilities():
 @router.get("/resources")
 def resources():
     from images import list_workflows
+    from engine import BUNDLED
+    from workflow_store import entries
     data = _gateway_status()
     disk = {}
     for directory in ("models", "outputs"):
@@ -276,4 +278,4 @@ def resources():
             total, used, free = shutil.disk_usage(path)
             disk[directory] = {"total_bytes": total, "used_bytes": used, "free_bytes": free}
     return {"cpu": data["cpu"], "gpu": data["gpu"], "disk": disk,
-            "workflows": [entry["id"] for entry in list_workflows()["workflows"]]}
+            "workflows": sorted(set(BUNDLED) | set(entries()) | {entry["id"] for entry in list_workflows()["workflows"]})}

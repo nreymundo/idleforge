@@ -46,6 +46,8 @@ Run `./idleforge setup` before upgrading to create the API database directory. R
 
 Set `IDLEFORGE_API_KEYS` before enabling LAN access: an empty setting gives every reachable API client the same local administrator permissions. Keys do not secure separate UI hosts or internal loopback ports.
 
+Image clients select a purpose such as `fast-generation`, not a checkpoint. Discover installed public workflows via `GET /v1/models?kind=image`. For LoRAs, quality tuning, new checkpoints, publishing and migrating older requests see [image workflow authoring](docs/image-workflows.md).
+
 ## Configuration
 
 `qwen4` (`fast`) offloads nearly all experts to RAM. `qwen4-balanced` caches 3,072 experts on GPU; `qwen4-full` uses the original automatic allocation. All three share one checkpoint. Run `./idleforge setup` before upgrading; refresh custom router and Basalt copies as well.

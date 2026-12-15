@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Res
 from httpx import AsyncClient
 
 import audio
+import engine
 import registry
 from common import ROOT, UPSTREAM, principal
 from store import artifact
@@ -175,19 +176,28 @@ async def speech(request: Request):
                           as_json=output_format == "json", encode=encode)
 
 
+def _public_models(kind):
+    if kind != "image":
+        for model in registry.catalog():
+            if model["kind"] != "image" and (kind == "all" or model["kind"] == kind):
+                yield model
+    if kind in ("all", "image"):
+        for slug in engine.published():
+            yield {"id": slug}
+
+
 def _openai_model(model):
     return {**model, "object": "model", "created": 0, "owned_by": "idleforge"}
 
 
 @router.get("/v1/models")
 def list_models(kind: str = "all"):
-    return {"object": "list", "data": [_openai_model(model) for model in registry.catalog()
-                                       if kind == "all" or model["kind"] == kind]}
+    return {"object": "list", "data": [_openai_model(model) for model in _public_models(kind)]}
 
 
 @router.get("/v1/models/{model_id:path}")
 def retrieve_model(model_id: str):
-    for model in registry.catalog():
+    for model in _public_models("all"):
         if model["id"] == model_id:
             return _openai_model(model)
     raise HTTPException(404, "Model not found")
