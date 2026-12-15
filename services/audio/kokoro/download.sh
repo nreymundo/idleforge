@@ -9,7 +9,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 dest=$root/models/audio/tts/Kokoro
 mkdir -p "$dest"
 
-exec docker run --rm --user "$(id -u):$(id -g)" \
+exec docker run --rm --name "idleforge-download-kokoro-$$" --user "$(id -u):$(id -g)" \
     --mount "type=bind,source=$dest,target=/download" --workdir /download \
     --entrypoint /bin/sh \
     curlimages/curl@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c -eu -c '

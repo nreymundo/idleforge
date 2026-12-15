@@ -200,6 +200,7 @@ def proxy(conn, model, backend, visual, speech):
             relay = client.containers.run(
                 project + '-llama-swap', ['UNIX-LISTEN:/transport/backend,fork,mode=0666',
                                          f'TCP4:127.0.0.1:{port}'], entrypoint='socat',
+                name=project + '-inference-relay',
                 labels={'local.ai.relay': project}, detach=True, user='0:0', cap_drop=['ALL'],
                 network_mode='container:' + backend.id,
                 mounts=[Mount('/transport', transport, type='volume')])
