@@ -4,8 +4,6 @@ Run text, image, video and audio applications on one Linux workstation. llama-sw
 
 ## Reference hardware
 
-Idleforge was designed on and runs on a single Linux workstation with the following hardware:
-
 - **CPU:** AMD Ryzen 9 9950X3D (16 cores, 32 threads)
 - **GPU:** NVIDIA GeForce RTX 5090 (32 GB VRAM, CUDA compute capability 12.0)
 - **System memory:** 128 GB RAM
@@ -34,7 +32,7 @@ curl -fsS http://127.0.0.1:8080/v1/models
 
 Open HEISS at http://127.0.0.1:7803 or the router at http://127.0.0.1:8080. A model listing confirms routing, not that weights are installed or fit in VRAM. Check `./idleforge logs manager llama-swap` if a request stalls.
 
-Open WebUI runs alongside HEISS at http://127.0.0.1:3000 in single-user mode without a login. Chat and microphone transcription use llama-swap on demand. The slim image skips local embedding models and uses full context instead of vector retrieval. Run `./idleforge setup` before upgrading an existing installation to create writable data and cache directories.
+Open WebUI runs alongside HEISS at http://127.0.0.1:3000 in single-user mode without a login. Chat and microphone transcription use llama-swap on demand. The slim image skips local embedding models and uses full context instead of vector retrieval.
 
 Set `SEARXNG_QUERY_URL` in the private root `.env` to the cluster HTTPS endpoint ending in `/search` (JSON results required), then run `./idleforge start`. Leaving it blank disables web search. Environment settings take precedence over saved admin configuration. Keep rendered Compose output and search logs private.
 
@@ -42,7 +40,7 @@ Set `SEARXNG_QUERY_URL` in the private root `.env` to the cluster HTTPS endpoint
 
 For Hermes and other agents, use the [Idleforge skill](docs/skills/idleforge/SKILL.md). Add the absolute path to this checkout's `docs/skills` directory to Hermes' `skills.external_dirs` list. Use a stable checkout visible inside Hermes so updates travel with the repository. Other skill loaders can use the `idleforge` directory directly.
 
-Run `./idleforge setup` before upgrading to create the API database directory. Rebuild and restart only after active jobs finish. The existing loopback address serves `/v1` for OpenAI clients and `/idleforge/v1` for model lifecycle, workflows, voices, jobs and artifacts. See [API usage and Hermes configuration](docs/media-api-spec.md) and `/docs` for the live schema. `./idleforge api models` lists the catalog without requesting a GPU lease.
+The router at http://127.0.0.1:8080 serves `/v1` for OpenAI clients and `/idleforge/v1` for model lifecycle, workflows, voices, jobs and artifacts. See [API usage and Hermes configuration](docs/media-api-spec.md) and `/docs` for the live schema. `./idleforge api models` lists the catalog without requesting a GPU lease.
 
 Set `IDLEFORGE_API_KEYS` before enabling LAN access: an empty setting gives every reachable API client the same local administrator permissions. Keys do not secure separate UI hosts or internal loopback ports.
 
@@ -50,7 +48,7 @@ Image clients select a purpose such as `fast-generation`, not a checkpoint. Disc
 
 ## Configuration
 
-`qwen4` (`fast`) offloads nearly all experts to RAM. `qwen4-balanced` caches 3,072 experts on GPU; `qwen4-full` uses the original automatic allocation. All three share one checkpoint. Run `./idleforge setup` before upgrading; refresh custom router and Basalt copies as well.
+`qwen4` (`fast`) offloads nearly all experts to RAM. `qwen4-balanced` caches 3,072 experts on GPU; `qwen4-full` uses automatic allocation. All three share one checkpoint.
 
 Only one GPU backend serves requests. After its route closes, `qwen4` waits up to ten seconds for a switch. If a compatible media backend starts, Qwen can stay warm for ten minutes without a relay. The manager reuses it on return, or evicts it for another LLM, gaming, explicit unload or insufficient free GPU memory. `./idleforge api status` distinguishes `gpu.parked` from active routes. CPU speech stays independent.
 
@@ -85,7 +83,11 @@ There is no automatic drain timeout. If work is stuck, `./idleforge unload --for
 
 ## Maintenance
 
-`./idleforge update --check` fetches Git refs and lists incoming commits on the tracked branch. Review changes, back up state, then run `git pull --ff-only` on a clean tracking branch. `./idleforge update` rebuilds the checkout, **not** the latest upstream releases. After active jobs finish, run `./idleforge restart` and test actual inference. Stop optional services before disabling their profiles. To roll back, stop the stack, use the known-good revision, rebuild and restore compatible state if necessary.
+1. Run `./idleforge update --check` to fetch Git refs and list incoming commits on the tracked branch. Review the changes, wait for active jobs to finish and [back up state](#recovery). Stop optional services before disabling their profiles.
+2. Run `git pull --ff-only` on a clean tracking branch. Refresh custom router and Basalt configs, then run `./idleforge setup` to create missing directories, including Open WebUI data and caches and the API database directory.
+3. Run `./idleforge update` to rebuild the checked-out versions, then `./idleforge restart` and test actual inference.
+
+To roll back, stop the stack, use the known-good revision, rebuild and restore compatible state if necessary.
 
 ## Recovery
 

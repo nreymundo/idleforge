@@ -33,8 +33,10 @@ def _router_models():
 
 
 def _audio_models():
+    audio = {}
     for name in ("asr", "tts"):
         cpu = name == "asr"
+        backend = "audiocpp-cpu" if cpu else "audiocpp-gpu"
         mounts = ({"models": "audio/stt", "kokoro": "audio/tts/Kokoro"} if cpu else
                   {"models": "audio/tts", "music": "audio/music", "effects": "audio/effects"})
         for model in _json(ROOT / AUDIO_CONFIG / f"{name}.json")["models"]:
@@ -44,7 +46,9 @@ def _audio_models():
             defaults = dict(model.get("default_request_options", {}))
             if "default_voice_preset" in model:
                 defaults["voice"] = model["default_voice_preset"]["voice_id"]
-            yield model["id"], kind, "audiocpp-cpu" if cpu else "audiocpp-gpu", mounts[mount] + "/" + relative, defaults
+            model_id = model["id"]
+            audio[model_id] = (kind, backend, mounts[mount] + "/" + relative, defaults)
+    return audio
 
 
 def _entry(model_id, config, kind, backend, files, defaults, inventory):
@@ -83,7 +87,7 @@ def catalog() -> list[dict]:
         for model_id, metadata in models().items():
             entry = _entry(model_id, image_route, "image", "comfyui", metadata["files"], metadata["defaults"], inventory)
             entries[model_id] = {**entry, **metadata, "installed": entry["installed"]}
-    audio = {model_id: (kind, backend, filename, defaults) for model_id, kind, backend, filename, defaults in _audio_models()}
+    audio = _audio_models()
     basalt = ROOT / os.environ.get("BASALT_CONFIG_DIR", "services/llm/basalt")
     for model_id, config in routes.items():
         if config.get("unlisted"):

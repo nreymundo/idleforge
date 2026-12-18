@@ -54,7 +54,7 @@ def setup():
     for config in Path(setting('BASALT_CONFIG_DIR', 'services/llm/basalt')).glob('*.json'):
         for model in json.loads(config.read_text())['models']:
             alias = model['alias']
-            if not alias.isidentifier() and not alias.replace('-', '_').isidentifier():
+            if not alias.replace('-', '_').isidentifier():
                 raise SystemExit('Invalid model alias')
             (Path('data/basalt') / alias).mkdir(parents=True, exist_ok=True)
     print('Directories ready. No models downloaded or services started.')
@@ -142,7 +142,7 @@ def main():
     parser.add_argument('args', nargs=argparse.REMAINDER)
     opts = parser.parse_args()
     action, args = opts.action, opts.args
-    if action in ('backup', 'restore') and args:
+    if action in ('backup', 'restore'):
         args = [str(Path(a).absolute()) if not a.startswith('-') else a for a in args]
     os.chdir(ROOT)
     if action == 'api':
@@ -171,13 +171,13 @@ def main():
             sys.stderr.buffer.write(exc.read())
             return 1
         return
-    if action in ('audit', 'models', 'backup', 'restore'):
-        if action in ('backup', 'restore'):
-            if action == 'backup' and args and '--help' not in args:
-                if run(*ALL, 'ps', '--status', 'running', '-q', capture=True).strip():
-                    parser.error('Stop services with ./idleforge stop before backing up')
-            args = [action, *args]
-            action = 'state'
+    if action == 'backup' and args and '--help' not in args:
+        if run(*ALL, 'ps', '--status', 'running', '-q', capture=True).strip():
+            parser.error('Stop services with ./idleforge stop before backing up')
+    if action in ('backup', 'restore'):
+        args = [action, *args]
+        action = 'state'
+    if action in ('audit', 'models', 'state'):
         if action != 'audit':
             os.environ['REQUIRE_MODEL_MOUNT'] = setting('REQUIRE_MODEL_MOUNT', '1')
         return sp.call([sys.executable, f'scripts/{action}.py', *args])
