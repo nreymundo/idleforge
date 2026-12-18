@@ -40,7 +40,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', default='visual-study')
     args = parser.parse_args()
-    if not args.run.isidentifier() and not args.run.replace('-', '_').isidentifier():
+    if not args.run.replace('-', '_').isidentifier():
         parser.error('Use a folder name with letters, digits, hyphens or underscores')
     root = Path('outputs/images') / args.run
     log = root / 'results.json'
@@ -52,6 +52,7 @@ def main():
         parser.error(f'Object edit requires a reference image at {still_life}')
     root.mkdir(parents=True, exist_ok=True)
     template = (HERE / 'visual-gallery.html').read_text()
+    seeds = {case: seed for seed, case in enumerate(CASES | EDITS, start=75281)}
     for key, model in NAMES.items():
         tasks = {} if key == 'qwen-edit' else CASES.copy()
         if key in ('klein4', 'qwen-edit'):
@@ -59,7 +60,7 @@ def main():
         for i, (case, text) in enumerate(tasks.items()):
             if (model, case) in completed:
                 continue
-            seed = 75281 + list(CASES | EDITS).index(case)
+            seed = seeds[case]
             reference = None
             if case in EDITS:
                 source = still_life if case == 'Object edit' else root / next(
