@@ -81,9 +81,9 @@ def catalog() -> list[dict]:
 
     routes = _router_models()
     inventory = {item["path"]: item.get("bytes") for item in _json(ROOT / "manifests/models.json")["files"]}
+    image_route = routes.get("comfyui_auto", {})
     entries = {}
     if "comfyui_auto" in routes:
-        image_route = routes["comfyui_auto"]
         for model_id, metadata in models().items():
             entry = _entry(model_id, image_route, "image", "comfyui", metadata["files"], metadata["defaults"], inventory)
             entries[model_id] = {**entry, **metadata, "installed": entry["installed"]}

@@ -84,7 +84,7 @@ There is no automatic drain timeout. If work is stuck, `./idleforge unload --for
 ## Maintenance
 
 1. Run `./idleforge update --check` to fetch Git refs and list incoming commits on the tracked branch. Review the changes, wait for active jobs to finish and [back up state](#recovery). Stop optional services before disabling their profiles.
-2. Run `git pull --ff-only` on a clean tracking branch. Refresh custom router and Basalt configs, then run `./idleforge setup` to create any missing model, Open WebUI and API database directories.
+2. Run `git pull --ff-only` on a clean tracking branch. Refresh custom router and Basalt configs, then run `./idleforge setup` to create missing directories, including Open WebUI data and caches and the API database directory.
 3. Run `./idleforge update` to rebuild the checked-out versions, then `./idleforge restart` and test actual inference.
 
 To roll back, stop the stack, use the known-good revision, rebuild and restore compatible state if necessary.
