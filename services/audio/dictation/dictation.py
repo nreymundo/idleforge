@@ -52,24 +52,26 @@ def transcribe(raw, mode):
             'audio/transcriptions', 65, '-F', 'model=parakeet',
             '-F', f'file=@{path};type=audio/wav',
         )['text'].strip()
-    if mode == 'clean' and text:
-        try:
-            body = json.dumps({
-                'model': 'qwen4', 'temperature': 0, 'max_tokens': 2048,
-                'reasoning_effort': 'off',
-                'messages': [{'role': 'system', 'content': CLEANUP},
-                             {'role': 'user', 'content': text}],
-            }).encode()
-            choice = api_request(
-                'chat/completions', 75, '-H', 'Content-Type: application/json',
-                '--data-binary', '@-', body=body,
-            )['choices'][0]
-            cleaned = (choice['message']['content'] or '').strip()
-            if choice['finish_reason'] == 'stop' and cleaned:
-                return cleaned
-            logging.warning('Cleanup produced no complete result; using the raw transcript')
-        except (subprocess.SubprocessError, ValueError, KeyError, IndexError, TypeError, AttributeError):
-            logging.warning('Cleanup failed; using the raw transcript')
+    if mode != 'clean' or not text:
+        return text
+
+    try:
+        body = json.dumps({
+            'model': 'qwen4', 'temperature': 0, 'max_tokens': 2048,
+            'reasoning_effort': 'off',
+            'messages': [{'role': 'system', 'content': CLEANUP},
+                         {'role': 'user', 'content': text}],
+        }).encode()
+        choice = api_request(
+            'chat/completions', 75, '-H', 'Content-Type: application/json',
+            '--data-binary', '@-', body=body,
+        )['choices'][0]
+        cleaned = (choice['message']['content'] or '').strip()
+        if choice['finish_reason'] == 'stop' and cleaned:
+            return cleaned
+        logging.warning('Cleanup produced no complete result; using the raw transcript')
+    except (subprocess.SubprocessError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+        logging.warning('Cleanup failed; using the raw transcript')
     return text
 
 
