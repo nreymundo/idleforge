@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "models": [{
+    "model": "/models/deepseek41/DeepSeek-V4.1-Flash-1214-STQ-1.750bpw.basalt",
+    "alias": "deepseek41",
+    "gpu": 0,
+    "kv": "fp8",
+    "resident-budget-gib": 104,
+    "spec": 0,
+    "max-context": 262144
+  }],
+  "server": {"port": 8080}
+}

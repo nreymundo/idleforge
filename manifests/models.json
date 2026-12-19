@@ -108,6 +108,13 @@
       "license": "apache-2.0"
     },
     {
+      "path": "llm/basalt/deepseek41/DeepSeek-V4.1-Flash-1214-STQ-1.750bpw.basalt",
+      "bytes": 300093740251,
+      "url": "https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1214-STQ-Basalt/resolve/be3b453a7cc6e46a46d54e35a9f7c26a55a2cc0b/DeepSeek-V4.1-Flash-1214-STQ-1.750bpw.basalt",
+      "sha256": "1f3103d0a61dd94743a032e35348b21b2c9d8806f5f91932804e9c94520ca008",
+      "license": "MIT"
+    },
+    {
       "path": "llm/basalt/glm53/glm53.basalt",
       "bytes": 102089951662,
       "source": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF",
