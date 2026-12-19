@@ -5,7 +5,7 @@
     "alias": "qwen38-flash",
     "gpu": 0,
     "vision": "dynamic",
-    "max-context": 32768
+    "max-context": 262144
   }],
   "server": {"port": 8080}
 }

@@ -241,6 +241,28 @@
       "license": "LTX Model License"
     },
     {
+      "path": "visual/checkpoints/sam3.1_multiplex_fp16.safetensors",
+      "id": "sam3-1-multiplex",
+      "type": "checkpoint",
+      "architecture": "sam3",
+      "compatible_models": [],
+      "bytes": 1745546848,
+      "url": "https://huggingface.co/Comfy-Org/sam3.1/resolve/7bb8374780a725b4353ed31f3a9395c9742b5621/checkpoints/sam3.1_multiplex_fp16.safetensors",
+      "sha256": "9ba99c92703c2e8b4f47de2d34a539bb8e18923049e238b780d70dbe6368eb03",
+      "license": "SAM License"
+    },
+    {
+      "path": "visual/controlnet/qwen_image_2.1_fun_controlnet_union_int8_convrot.safetensors",
+      "id": "qwen21-fun-controlnet-union",
+      "type": "controlnet",
+      "architecture": "qwen-image-21",
+      "compatible_models": ["qwen-image-21", "qwen-image-21-turbo"],
+      "bytes": 3779298944,
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/model_patches/qwen_image_2.1_fun_controlnet_union_int8_convrot.safetensors",
+      "sha256": "07aa961570ac0e03d4ca936aecd76854d077a33cde69b5092399afba01b3715d",
+      "license": "Qwen Research License"
+    },
+    {
       "path": "visual/controlnet/xinsir-union-sdxl-1.0.safetensors",
       "id": "xinsir-union-sdxl",
       "type": "controlnet",
@@ -283,6 +305,28 @@
       "url": "https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/9630c1b4b6e690497ae0c19bb6b1b35d4ebedcb7/split_files/diffusion_models/flux2_dev_fp8mixed.safetensors",
       "sha256": "863a82e4ff950a42a6b0e80bea824828f129eb1a8fbbdbd9e8cb29859127b486",
       "license": "FLUX Non-Commercial License"
+    },
+    {
+      "path": "visual/diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
+      "id": "qwen-image-21",
+      "type": "diffusion_model",
+      "architecture": "qwen-image-21",
+      "compatible_models": ["qwen-image-21"],
+      "bytes": 7256783064,
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
+      "sha256": "cb74113cb03faecd79611b01fd7fd642f0aa60d6f0b95086abee214d75eaa57d",
+      "license": "Qwen Research License"
+    },
+    {
+      "path": "visual/diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors",
+      "id": "qwen-image-21-turbo",
+      "type": "diffusion_model",
+      "architecture": "qwen-image-21",
+      "compatible_models": ["qwen-image-21-turbo"],
+      "bytes": 7256787829,
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors",
+      "sha256": "8144a0182964aa8403ad6dbc011db837304167d235161b9aabaa8532e967314c",
+      "license": "Qwen Research License"
     },
     {
       "path": "visual/diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors",
@@ -395,6 +439,17 @@
       "license": "apache-2.0"
     },
     {
+      "path": "visual/loras/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+      "id": "qwen-edit-lightning",
+      "type": "lora",
+      "architecture": "qwen-image",
+      "compatible_models": ["qwen-edit"],
+      "bytes": 849608296,
+      "url": "https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning/resolve/107d238d68b8387e32843d0b4a2e24ceb0d3ad86/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+      "sha256": "22226e8d05d354bb356627d428809f5afd7819399b077238a2b70a82883a904f",
+      "license": "apache-2.0"
+    },
+    {
       "path": "visual/loras/add-detail-xl.safetensors",
       "id": "add-detail-xl",
       "type": "lora",
@@ -446,6 +501,17 @@
       "url": "https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/9630c1b4b6e690497ae0c19bb6b1b35d4ebedcb7/split_files/text_encoders/mistral_3_small_flux2_fp8.safetensors",
       "sha256": "e3467b7d912a234fb929cdf215dc08efdb011810b44bc21081c4234cc75b370e",
       "license": "See FLUX.2-dev model terms"
+    },
+    {
+      "path": "visual/text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+      "id": "qwen3vl-8b",
+      "type": "text_encoder",
+      "architecture": "qwen-image-21",
+      "compatible_models": ["qwen-image-21", "qwen-image-21-turbo"],
+      "bytes": 9350798360,
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+      "sha256": "8bfd0f6e12abf2d2d697ecc888e5e90b0d6741d6708f05799f53afa560452e8f",
+      "license": "Qwen Research License"
     },
     {
       "path": "visual/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
@@ -523,6 +589,17 @@
       "url": "https://huggingface.co/Comfy-Org/Flux-2-Klein-9B/resolve/1138ce884c8e977cdacacbe779784fec4426bb3f/split_files/vae/flux2-vae.safetensors",
       "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
       "license": null
+    },
+    {
+      "path": "visual/vae/qwen_image_2.1_vae_bf16.safetensors",
+      "id": "qwen-image-21-vae",
+      "type": "vae",
+      "architecture": "qwen-image-21",
+      "compatible_models": ["qwen-image-21", "qwen-image-21-turbo"],
+      "bytes": 675509688,
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/vae/qwen_image_2.1_vae_bf16.safetensors",
+      "sha256": "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9",
+      "license": "Qwen Research License"
     },
     {
       "path": "visual/vae/qwen_image_vae.safetensors",
