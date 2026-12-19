@@ -15,7 +15,7 @@ from docker.types import DeviceRequest, Mount
 
 CONFIGS = {'qwen4': 'config.json', 'qwen4-balanced': 'qwen4-balanced.json',
            'qwen4-full': 'qwen4-full.json', 'qwen38-flash': 'qwen38-flash.json',
-           'glm53': 'glm53.json', 'deepseek41': 'deepseek41.json'}
+           'deepseek41': 'deepseek41.json'}
 BUDGETS = {'audiocpp_auto': int(os.getenv('QWEN_AUDIO_FREE_MIB', '0')),
            'comfyui_auto': int(os.getenv('QWEN_COMFY_FREE_MIB', '0'))}
 LABEL = 'local.ai.lease'

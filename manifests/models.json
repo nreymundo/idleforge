@@ -115,40 +115,6 @@
       "license": "MIT"
     },
     {
-      "path": "llm/basalt/glm53/glm53.basalt",
-      "bytes": 102089951662,
-      "source": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF",
-      "backup": "Exact Basalt build and conversion provenance not established; preserve separately from the GGUF shards."
-    },
-    {
-      "path": "llm/gguf/glm53/GLM-5.3-Flash-UD-IQ2_XXS-00001-of-00004.gguf",
-      "bytes": 9429984,
-      "url": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF/resolve/a38483c8cd5df544f53d70fb281afe97369d5ab6/UD-IQ2_XXS/GLM-5.3-Flash-UD-IQ2_XXS-00001-of-00004.gguf",
-      "sha256": "337870cefce5fb34b2aa3ade54a0fbf61676697f7f9a906670c20edde74561f4",
-      "license": "MIT"
-    },
-    {
-      "path": "llm/gguf/glm53/GLM-5.3-Flash-UD-IQ2_XXS-00002-of-00004.gguf",
-      "bytes": 49896298080,
-      "url": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF/resolve/a38483c8cd5df544f53d70fb281afe97369d5ab6/UD-IQ2_XXS/GLM-5.3-Flash-UD-IQ2_XXS-00002-of-00004.gguf",
-      "sha256": "d51a3d9ca05022d53e71753df75ee64ed5fd4e47655650ae023e9717b3ec158d",
-      "license": "MIT"
-    },
-    {
-      "path": "llm/gguf/glm53/GLM-5.3-Flash-UD-IQ2_XXS-00003-of-00004.gguf",
-      "bytes": 49248507840,
-      "url": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF/resolve/a38483c8cd5df544f53d70fb281afe97369d5ab6/UD-IQ2_XXS/GLM-5.3-Flash-UD-IQ2_XXS-00003-of-00004.gguf",
-      "sha256": "89180f13784dc1128586b98adf1ca876279881a20bc4f01747703ce352563372",
-      "license": "MIT"
-    },
-    {
-      "path": "llm/gguf/glm53/GLM-5.3-Flash-UD-IQ2_XXS-00004-of-00004.gguf",
-      "bytes": 2690716000,
-      "url": "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF/resolve/a38483c8cd5df544f53d70fb281afe97369d5ab6/UD-IQ2_XXS/GLM-5.3-Flash-UD-IQ2_XXS-00004-of-00004.gguf",
-      "sha256": "9e0ef47daa1fdffce3cf2ac1594ce4634d176ad018be6e692729757f38d5fbf6",
-      "license": "MIT"
-    },
-    {
       "path": "visual/annotators/depth-anything/Depth-Anything-V2-Small/depth_anything_v2_vits.pth",
       "id": "depth-anything-v2-small",
       "type": "annotator",
