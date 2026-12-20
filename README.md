@@ -43,6 +43,8 @@ Setup doesn't download weights. Check [licenses and file sizes](manifests/models
 
 ## Configuration
 
+Open WebUI defaults to `qwen4` for new chats unless a personal selection overrides it. It indexes new documents in embedded Chroma under `data/open-webui/vector_db` and uses Idleforge's `embed` and `rerank` models for hybrid retrieval, including web search results. Install both models before indexing. Reindex files added while retrieval was disabled.
+
 - Edit [`.env`](.env.example). Keep custom [routing](services/inference/config.yaml) and [Basalt presets](services/llm/basalt) in `local/`. Set `ROUTER_CONFIG` and `BASALT_CONFIG_DIR` accordingly.
 - `./idleforge gaming` shows why GPU requests are blocked. Wine/Proton lets queued work finish. `./idleforge unload --force` **discards active and queued GPU work**.
 - Keep Open WebUI on trusted networks only. It has no login. Set `IDLEFORGE_API_KEYS` before enabling LAN access. API keys don't protect the UIs.

@@ -1,6 +1,6 @@
 services:
   open-webui:
-    image: ghcr.io/open-webui/open-webui:v0.14.0-slim
+    image: ghcr.io/open-webui/open-webui:v0.14.3
     restart: unless-stopped
     network_mode: host
     user: "${PUID:-1000}:${PGID:-1000}"
@@ -23,10 +23,24 @@ services:
       AUDIO_STT_OPENAI_API_BASE_URL: http://127.0.0.1:8080/v1
       AUDIO_STT_OPENAI_API_KEY: "${IDLEFORGE_CLIENT_KEY:-}"
       AUDIO_STT_MODEL: whisper-turbo
-      # No local encoders, vector database or speculative chat requests.
-      EMBEDDING_MODEL: ''
-      BYPASS_EMBEDDING_AND_RETRIEVAL: 'true'
-      BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL: 'true'
+      VECTOR_DB: chroma
+      EMBEDDING_ENGINE: openai
+      EMBEDDING_OPENAI_API_BASE_URL: http://127.0.0.1:8080/v1
+      EMBEDDING_OPENAI_API_KEY: "${IDLEFORGE_CLIENT_KEY:-}"
+      EMBEDDING_MODEL: embed
+      EMBEDDING_PREFIX_FIELD_NAME: input_type
+      EMBEDDING_QUERY_PREFIX: query
+      EMBEDDING_CONTENT_PREFIX: passage
+      EMBEDDING_BATCH_SIZE: '8'
+      EMBEDDING_CONCURRENT_REQUESTS: '1'
+      BYPASS_EMBEDDING_AND_RETRIEVAL: 'false'
+      BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL: 'false'
+      FULL_TEXT_THRESHOLD: '0'
+      ENABLE_HYBRID_SEARCH: 'true'
+      RERANKING_ENGINE: external
+      RERANKING_MODEL: rerank
+      EXTERNAL_RERANKER_URL: http://127.0.0.1:8080/v1/rerank
+      EXTERNAL_RERANKER_API_KEY: "${IDLEFORGE_CLIENT_KEY:-}"
       ENABLE_TITLE_GENERATION: 'false'
       ENABLE_TAGS_GENERATION: 'false'
       ENABLE_FOLLOW_UP_GENERATION: 'false'
