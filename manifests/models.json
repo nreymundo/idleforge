@@ -94,6 +94,20 @@
       "license": "Apache-2.0"
     },
     {
+      "path": "llm/basalt/Meta/Muse-Glimmer-1.5-30B-NVFP4.basalt",
+      "bytes": 19307681408,
+      "url": "https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt/resolve/cc9927ff66a17699b784c3840ca2537e61a841d3/Muse-Glimmer-1.5-30B-NVFP4.basalt",
+      "sha256": "81e22de281e86879333edc91f5a0b1c9e0bbd98c58f9a6da013921260cab385e",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "llm/basalt/Mistral/Mistral-5-Nano-Preview-MXFP4.basalt",
+      "bytes": 59214119810,
+      "url": "https://huggingface.co/jesdga/Mistral-5-Nano-Basalt/resolve/3a5683425369909fd2b9cb48fb8793567c6e156b/Mistral-5-Nano-Preview-MXFP4.basalt",
+      "sha256": "a4112e8130f4ac34979a4e3b41ef93327786e5cb85a8ccc64d8a25a653fcc200",
+      "license": "mistral-5-ecosystem-open-weight-license"
+    },
+    {
       "path": "llm/basalt/Qwen/Qwen3.8-FN-UD-IQ4_XS.basalt",
       "bytes": 97645345884,
       "url": "https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt/resolve/04e6599c57eb043058f1514ce4491f0b730601f3/Qwen3.8-FN-UD-IQ4_XS.basalt",

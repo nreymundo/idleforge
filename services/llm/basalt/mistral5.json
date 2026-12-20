@@ -1,0 +1,1 @@
+{"version":2,"models":[{"model":"/models/Mistral/Mistral-5-Nano-Preview-MXFP4.basalt","alias":"mistral5","gpu":0,"vision":"dynamic","kv":"int8","max-context":1048576}],"server":{"port":8080}}

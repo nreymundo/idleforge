@@ -1,0 +1,1 @@
+{"version":2,"models":[{"model":"/models/Meta/Muse-Glimmer-1.5-30B-NVFP4.basalt","alias":"muse15","gpu":0,"vision":"dynamic","kv":"int8","max-context":1048576}],"server":{"port":8080}}
