@@ -4,7 +4,7 @@ FROM caddy:${CADDY_VERSION}-builder-alpine AS builder
 ARG CADDY_VERSION
 # renovate: datasource=github-tags depName=caddy-dns/cloudflare
 ARG CLOUDFLARE_VERSION=0.2.4
-RUN xcaddy build "${CADDY_VERSION}" --with github.com/caddy-dns/cloudflare@v${CLOUDFLARE_VERSION}
+RUN xcaddy build "v${CADDY_VERSION}" --with github.com/caddy-dns/cloudflare@v${CLOUDFLARE_VERSION}
 
 FROM caddy:${CADDY_VERSION}-alpine
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
