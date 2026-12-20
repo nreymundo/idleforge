@@ -7,7 +7,7 @@
     "kv": "fp8",
     "resident-budget-gib": 104,
     "spec": 0,
-    "max-context": 262144
+    "max-context": 1048576
   }],
   "server": {"port": 8080}
 }
