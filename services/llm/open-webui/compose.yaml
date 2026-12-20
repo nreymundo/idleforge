@@ -12,6 +12,7 @@ services:
       WEBUI_URL: "${WEBUI_URL:-http://127.0.0.1:3000}"
       HOME: /app/backend/data
       WEBUI_SECRET_KEY_FILE: /app/backend/data/.webui_secret_key
+      STATIC_DIR: /tmp/owui-static
       ENABLE_PERSISTENT_CONFIG: 'false'
       ENABLE_VERSION_UPDATE_CHECK: 'false'
       ENABLE_OLLAMA_API: 'false'
