@@ -1,0 +1,41 @@
+default_stages: [pre-commit]
+repos:
+  - repo: local
+    hooks:
+      - id: publication
+        name: Audit the entire index and scan staged changes
+        language: system
+        entry: make publication staged-secrets
+        always_run: true
+        pass_filenames: false
+      - id: conventional
+        name: Conventional Commit
+        language: system
+        entry: scripts/commits message
+        stages: [commit-msg]
+        always_run: true
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c
+    hooks:
+      - id: trailing-whitespace
+        exclude: '\.patch$'
+      - id: end-of-file-fixer
+        exclude: '\.patch$'
+      - id: check-merge-conflict
+        args: [--assume-in-merge]
+      - id: check-case-conflict
+      - id: check-added-large-files
+        args: [--enforce-all, --maxkb=2048]
+      - id: detect-private-key
+      - id: check-yaml
+      - id: check-json
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+  - repo: local
+    hooks:
+      - id: validate
+        name: Validate code, manifests and Compose
+        language: system
+        entry: make lint manifests compose
+        always_run: true
+        pass_filenames: false

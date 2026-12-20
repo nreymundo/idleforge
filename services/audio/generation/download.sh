@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-root=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/../../.." && pwd)
 [ "${REQUIRE_MODEL_MOUNT:-1}" = 0 ] || mountpoint -q "$root/models" || {
     echo 'Mount models before downloading music and sound effects weights.' >&2
     exit 1

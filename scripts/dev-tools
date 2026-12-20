@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+dest=$(git rev-parse --path-format=absolute --git-common-dir)/dev
+mkdir -p "$dest/bin"
+cd "$dest"
+download() {
+  curl -fsSL --retry 3 "$1" -o "$2"
+  echo "$3  $2" | sha256sum -c -
+}
+download https://github.com/hadolint/hadolint/releases/download/v2.14.0/hadolint-linux-x86_64 hadolint 6bf226944684f56c84dd014e8b979d27425c0148f61b3bd99bcc6f39e9dc5a47
+install -m755 hadolint bin/
+download https://github.com/astral-sh/ruff/releases/download/0.14.10/ruff-x86_64-unknown-linux-gnu.tar.gz ruff.tgz 4695e6375b1fa2b9c5f839218d695d8e701cfccb15d3f622b6a6feedb086bffb
+tar -xzf ruff.tgz -C bin --strip-components=1 ruff-x86_64-unknown-linux-gnu/ruff
+download https://go.dev/dl/go1.27.5.linux-amd64.tar.gz go.tgz 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+tar -xzf go.tgz
+ln -sfn ../go/bin/go bin/go
+ln -sfn ../go/bin/gofmt bin/gofmt
+download https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz leaks.tgz 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+tar -xzf leaks.tgz -C bin gitleaks
+download https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz lint.tgz 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+tar -xzf lint.tgz -C bin actionlint
+download https://github.com/mvdan/sh/releases/download/v3.14.1/shfmt_v3.14.1_linux_amd64 shfmt 76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf
+install -m755 shfmt bin/
+download https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz shellcheck.tar.xz 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+tar -xJf shellcheck.tar.xz -C bin --strip-components=1 shellcheck-v0.12.0/shellcheck

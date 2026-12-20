@@ -2,23 +2,33 @@ name: Validate
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+concurrency:
+  group: validate-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Check publication and configuration
+      - name: Configure trusted SSH signers
+        env:
+          SIGNERS: ${{ vars.SSH_ALLOWED_SIGNERS }}
         run: |
-          ./idleforge audit --staged
-          docker compose --profile '*' config -q
-          python3 -m compileall -q scripts services
-          python3 -m py_compile idleforge
-          find scripts services -name '*.sh' -exec shellcheck --severity=error {} +
-      - name: Validate Renovate
-        run: npx --yes --package renovate@45.32.3 renovate-config-validator --no-global renovate.json
+          test -n "$SIGNERS" || { echo 'Set SSH_ALLOWED_SIGNERS in repository variables'; exit 1; }
+          printf '%s\n' "$SIGNERS" > "$RUNNER_TEMP/allowed_signers"
+          git config gpg.ssh.allowedSignersFile "$RUNNER_TEMP/allowed_signers"
+      - run: scripts/commits verify
+      - name: Install development tools
+        run: |
+          scripts/dev-tools
+          pipx install pre-commit==4.5.1
+          python3 -m pip install PyYAML==6.0.3
+      - run: make ci
       - name: Scan tracked files for secrets and misconfigurations
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:

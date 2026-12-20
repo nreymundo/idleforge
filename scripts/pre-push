@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export GIT_NO_REPLACE_OBJECTS=1
+PATH="$(git rev-parse --git-common-dir)/dev/bin:$PATH"
+ranges=$(scripts/commits push)
+[[ -n $ranges ]] || exit 0
+while IFS= read -r range; do
+  gitleaks git --redact --log-opts="--full-history -m $range" </dev/null
+done <<<"$ranges"

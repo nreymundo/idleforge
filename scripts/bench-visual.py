@@ -2,7 +2,6 @@
 """Benchmark local ComfyUI; run with an idle queue, GPU, and host."""
 
 import argparse
-import json
 from pathlib import Path
 import subprocess
 import time

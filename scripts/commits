@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export GIT_NO_REPLACE_OBJECTS=1
+baseline=fac9ddf68869a54e67c4162a0e77b2ade8370d05
+
+fail() {
+  printf 'commits: %s\n' "$*" >&2
+  exit 1
+}
+
+message() {
+  local subject line
+  local types='feat|fix|refactor|perf|docs|test|build|ci|style|chore|revert'
+  local header="^($types)"'([(][^()[:space:]]+[)])?!?: [^[:space:]]'
+  IFS= read -r subject || [[ -n $subject ]] || fail "$1: empty commit message"
+  [[ $subject =~ $header ]] || fail "$1: expected type(scope): description, e.g. fix: handle empty input"
+
+  IFS= read -r line || [[ -n $line ]] || return 0
+  [[ $line =~ ^[[:space:]]*$ ]] || fail "$1: leave a blank line after the subject"
+  while IFS= read -r line || [[ -n $line ]]; do
+    if [[ ${line^^} =~ ^BREAKING[[:space:]-]CHANGE([:[:space:]]|$) ]]; then
+      [[ $line =~ ^BREAKING[[:space:]-]CHANGE:\ [^[:space:]] ]] || fail "$1: expected BREAKING CHANGE: description"
+    fi
+  done
+}
+
+verify() {
+  local oid status body
+  while IFS= read -r oid; do
+    status=$(git log -1 --no-notes --no-show-signature --format='%G? %GT %GF' "$oid" --)
+    # Git reports SSH fingerprints as SHA256:..., unlike OpenPGP and X.509.
+    [[ $status == 'G fully SHA256:'* ]] || fail "$oid: expected a trusted SSH signature; check gpg.ssh.allowedSignersFile"
+    body=$(git log -1 --no-notes --no-show-signature --format=%B "$oid" --)
+    message "$oid" <<<"$body"
+  done
+}
+
+push() {
+  local tip base extra range
+  local hash='^([0-9a-f]{40}|[0-9a-f]{64})$'
+  while read -r _ tip _ base extra; do
+    [[ $tip =~ $hash && $base =~ $hash && ${#tip} -eq ${#base} && -z $extra ]] || fail 'invalid pre-push record'
+    [[ $tip =~ ^0+$ ]] && continue
+    tip=$(git rev-parse --verify "$tip^{commit}")
+    range=$tip
+    if [[ ! $base =~ ^0+$ ]]; then
+      base=$(git rev-parse --verify "$base^{commit}")
+      range=$base..$tip
+    fi
+    git rev-list "$range" "^$baseline" -- | verify
+    # The signature policy starts at the baseline; secret scans cover the full range.
+    printf '%s\n' "$range"
+  done
+}
+
+case ${1-}:$# in
+  message:2) git stripspace --strip-comments <"$2" | message 'commit message' ;;
+  verify:1 | verify:2)
+    revision=${2-$baseline..HEAD}
+    if [[ $revision == *..* ]]; then
+      git rev-list --end-of-options "$revision" -- | verify
+    else
+      git rev-parse --verify --end-of-options "$revision^{commit}" | verify
+    fi
+    ;;
+  push:1) push ;;
+  *) fail 'usage: scripts/commits message FILE | verify [REVISION_OR_RANGE] | push' ;;
+esac

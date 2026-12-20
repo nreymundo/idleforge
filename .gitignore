@@ -1,4 +1,9 @@
 /*
+!/.editorconfig
+!/.gitattributes
+!/.gitleaksignore
+!/.pre-commit-config.yaml
+!/Makefile
 !/.gitignore
 !/.env.example
 !/AGENTS.md

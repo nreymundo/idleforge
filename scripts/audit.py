@@ -15,7 +15,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-ROOT_FILES = ('.gitignore', '.env.example', 'AGENTS.md', 'LICENSE', 'NOTICE',
+ROOT_FILES = ('.editorconfig', '.gitattributes', '.gitleaksignore', '.pre-commit-config.yaml', 'Makefile',
+              '.gitignore', '.env.example', 'AGENTS.md', 'LICENSE', 'NOTICE',
               'README.md', 'compose.yaml', 'renovate.json', 'idleforge', 'SECURITY.md', 'THIRD_PARTY.md')
 TREES = ('services', 'scripts', 'manifests', 'tests', 'docs', '.github')
 PRIVATE_DIRS = {'.git', '__pycache__', 'cache', 'data', 'inputs', 'local', 'models',
