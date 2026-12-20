@@ -108,13 +108,6 @@
       "license": "mistral-5-ecosystem-open-weight-license"
     },
     {
-      "path": "llm/basalt/Qwen/Qwen3.8-FN-UD-IQ4_XS.basalt",
-      "bytes": 97645345884,
-      "url": "https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt/resolve/04e6599c57eb043058f1514ce4491f0b730601f3/Qwen3.8-FN-UD-IQ4_XS.basalt",
-      "sha256": "e277c4326319f578b4095aecef2eb3c18efa58e01d7249af63570835ba8a9850",
-      "license": null
-    },
-    {
       "path": "llm/basalt/Qwen/Qwen4-35B-A3B-OpenUncensored-Calib-NVFP4-DFlash2.basalt",
       "bytes": 46176596039,
       "url": "https://huggingface.co/sandpies/Qwen4-35B-A3B-OpenUncensored-Calib-NVFP4-Basalt/resolve/97e566ab167c1be88b283f49664120a2bf679214/Qwen4-35B-A3B-OpenUncensored-Calib-NVFP4-DFlash2.basalt",
