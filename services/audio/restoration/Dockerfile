@@ -14,7 +14,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
         'torch==2.5.1+cpu' 'torchaudio==2.5.1+cpu' \
-    && python -m pip install --no-cache-dir 'numpy==1.26.4' 'demucs==4.0.1' 'deepfilternet==0.5.6' \
+    && python -m pip install --no-cache-dir 'numpy==1.26.4' 'demucs==4.1.0' 'deepfilternet==0.5.6' \
     && python -m pip install --no-cache-dir --no-deps \
         'silero-vad==5.1.2'
 COPY --from=models /models /opt/models

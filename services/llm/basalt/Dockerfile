@@ -1,4 +1,4 @@
-FROM nvidia/cuda:13.2.0-runtime-ubuntu24.04
+FROM nvidia/cuda:13.5.1-runtime-ubuntu24.04
 WORKDIR /opt/basalt
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl ca-certificates libgomp1 python3-venv libavcodec60 libavformat60 libavutil58 libswscale7 \

@@ -14,6 +14,6 @@ The [HEISS integration patch](services/visual/heiss/lease.patch) modifies upstre
 
 The ComfyUI image includes [comfyui_controlnet_aux](https://github.com/Fannovel16/comfyui_controlnet_aux/blob/c2655d2970d810d8a3d71deed204cdf416b66132/LICENSE.txt) under Apache-2.0, with separate notices for bundled components. Idleforge limits the available detector wrappers, disables checkpoint downloads, and runs DWPose with CPU ONNX Runtime. Preserve the upstream license and component notices in the image's `custom_nodes/comfyui_controlnet_aux` directory. Annotator weights are installed separately and have their own terms.
 
-The unmodified Open WebUI image is subject to the [Open WebUI License](https://github.com/open-webui/open-webui/blob/v0.14.0/LICENSE), including its branding requirements.
+The unmodified Open WebUI image is subject to the [Open WebUI License](https://github.com/open-webui/open-webui/blob/v0.14.3/LICENSE), including its branding requirements.
 
 The recipes build software locally. Before distributing images, review all included layers, bundled workflows, binaries and weights. In particular, comply with ComfyUI's GPL notice and corresponding-source requirements. Model references in the [inventory](manifests/models.json) do not grant rights to use or redistribute weights. Private workflow exports are excluded.

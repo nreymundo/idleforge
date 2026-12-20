@@ -1,8 +1,8 @@
-FROM python:3.13.18-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS python-base
+FROM python:3.13.18-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS python-base
 
 FROM python-base AS source
 # renovate: datasource=github-tags depName=Comfy-Org/ComfyUI
-ARG COMFYUI_VERSION=0.48.0
+ARG COMFYUI_VERSION=0.49.3
 ADD https://codeload.github.com/Comfy-Org/ComfyUI/tar.gz/refs/tags/v${COMFYUI_VERSION} /tmp/comfyui.tar.gz
 WORKDIR /opt/comfyui
 RUN tar -xzf /tmp/comfyui.tar.gz --strip-components=1
@@ -35,14 +35,19 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /opt/comfyui
 
 # The cu130 wheels supply the CUDA runtime, including Blackwell kernels.
+# ComfyUI no longer imports torchaudio (audio moved to PyAV), so it is not installed.
 RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cu130 \
-        torch==2.11.0+cu130 torchvision==0.26.0+cu130 torchaudio==2.11.0+cu130
+        torch==2.14.1+cu130 torchvision==0.29.1+cu130
 
 COPY --from=source /opt/comfyui/ /opt/comfyui/
 # DWPose uses CPU ONNX Runtime independently of ComfyUI's CUDA stack.
 RUN python -m pip install --no-cache-dir -r requirements.txt \
-        opencv-python-headless==4.13.0.92 onnxruntime==1.32.0 \
-        scikit-image==0.26.0 matplotlib==3.10.8 && python -m pip check
+        opencv-python-headless==4.14.0.94 onnxruntime==1.32.0 \
+        scikit-image==0.26.0 matplotlib==3.11.2 && python -m pip check
+
+# Triton (used by torch 2.14 eager kernels) JIT-compiles its driver stub on first use.
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev && \
+    rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --gid 1000 comfyui && \
     useradd --uid 1000 --gid 1000 --create-home comfyui && \
