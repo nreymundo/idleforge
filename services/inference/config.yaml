@@ -11,7 +11,7 @@ routing:
         gpu:
           swap: true
           exclusive: false
-          members: [comfyui_auto, qwen4, qwen4-balanced, qwen4-full, qwen38-flash, deepseek41, muse15, mistral5, audiocpp_auto, fish-s2, index-tts, breeze-tts, ace-step, stable-sfx]
+          members: [comfyui_auto, qwen4, qwen4-long, qwen38-flash, deepseek41, muse15, mistral5, audiocpp_auto, fish-s2, index-tts, breeze-tts, ace-step, stable-sfx]
         cpu:
           swap: false
           exclusive: false
@@ -63,14 +63,9 @@ models:
     cmd: python /lease.py qwen4 ${PORT}
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /health
-  qwen4-balanced:
+  qwen4-long:
     concurrencyLimit: 1
-    cmd: python /lease.py qwen4-balanced ${PORT}
-    proxy: http://127.0.0.1:${PORT}
-    checkEndpoint: /health
-  qwen4-full:
-    concurrencyLimit: 1
-    cmd: python /lease.py qwen4-full ${PORT}
+    cmd: python /lease.py qwen4-long ${PORT}
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /health
   qwen38-flash:

@@ -8,7 +8,7 @@
     "kv": "int8",
     "ple-io": "ram",
     "vision": "cpu",
-    "max-context": 262144
+    "max-context": 524288
   }],
   "server": {"port": 8080}
 }

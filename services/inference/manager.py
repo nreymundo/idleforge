@@ -13,8 +13,8 @@ import docker
 from docker.types import DeviceRequest, Mount
 
 
-CONFIGS = {'qwen4': 'config.json', 'qwen4-balanced': 'qwen4-balanced.json',
-           'qwen4-full': 'qwen4-full.json', 'qwen38-flash': 'qwen38-flash.json',
+CONFIGS = {'qwen4': 'config.json', 'qwen4-long': 'qwen4-long.json',
+           'qwen38-flash': 'qwen38-flash.json',
            'deepseek41': 'deepseek41.json', 'muse15': 'muse15.json',
            'mistral5': 'mistral5.json'}
 BUDGETS = {'audiocpp_auto': int(os.getenv('QWEN_AUDIO_FREE_MIB', '0')),

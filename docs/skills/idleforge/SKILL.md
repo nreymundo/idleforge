@@ -9,6 +9,8 @@ Idleforge runs inference on a single Linux workstation. Open WebUI and HEISS are
 
 ## Connect and discover
 
+Refresh `GET /v1/models` before reusing a saved preset ID. For long prompts, check the selected preset's context limit and reserve room for output. Presets sharing weights can have different limits.
+
 Use the user's configured Idleforge origin. On the workstation it defaults to `http://127.0.0.1:8080`. In another container or on another host, loopback may be the wrong machine. Never send local prompts, recordings or credentials to a cloud fallback without permission.
 
 - Use `/v1` for OpenAI-compatible clients and `/idleforge/v1` for native operations. Send `Authorization: Bearer` with the configured Idleforge key when enabled. Never display keys. Keep the same identity for jobs, voices and downloads.

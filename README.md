@@ -48,7 +48,7 @@ Image clients select a purpose such as `fast-generation`, not a checkpoint. Disc
 
 ## Configuration
 
-`qwen4` (`fast`) offloads nearly all experts to RAM. `qwen4-balanced` caches 3,072 experts on GPU; `qwen4-full` uses automatic allocation. All three share one checkpoint.
+`qwen4` (`fast`) supports 524,288 tokens and offloads nearly all experts to RAM. `qwen4-long` supports 1,048,576 tokens and caches 3,072 experts on the GPU. Both share one checkpoint.
 
 Only one GPU backend serves requests. After its route closes, `qwen4` waits up to ten seconds for a switch. If a compatible media backend starts, Qwen can stay warm for ten minutes without a relay. The manager reuses it on return, or evicts it for another LLM, gaming, explicit unload or insufficient free GPU memory. `./idleforge api status` distinguishes `gpu.parked` from active routes. CPU speech stays independent.
 
