@@ -11,7 +11,7 @@ import httpx
 import yaml
 from fastapi import APIRouter, HTTPException
 
-from common import ROOT, UPSTREAM
+from common import RETRIEVAL, ROOT, UPSTREAM
 
 router = APIRouter(prefix="/idleforge/v1")
 CPU_AUDIO = "http://127.0.0.1:18190"
@@ -19,6 +19,10 @@ AUDIO_CONFIG = "services/audio/audiocpp"
 AUDIO_KINDS = {"tts": "speech", "asr": "transcription", "align": "alignment"}
 AUDIO_GENERATION = {"ace_step": "music", "stable_audio": "sfx"}
 BASALT_FILES = {"qwen4": "config.json"}
+RETRIEVAL_MODELS = {
+    "embed": ("embedding", "Multilingual E5 Small", {"dimensions": 384, "input_type": "query"}),
+    "rerank": ("rerank", "Multilingual MiniLM L12", {"return_documents": False}),
+}
 
 
 def _json(path: Path):
@@ -63,7 +67,7 @@ def _entry(model_id, config, kind, backend, files, defaults, inventory):
         "id": model_id,
         "kind": kind,
         "backend": backend,
-        "latency": "warm" if backend == "audiocpp-cpu" else "leased",
+        "latency": "warm" if backend in {"audiocpp-cpu", "retrieval"} else "leased",
         "description": config.get("description", config.get("name", model_id)),
         "aliases": config.get("aliases", []),
         "defaults": defaults,
@@ -86,6 +90,10 @@ def catalog() -> list[dict]:
         for model_id, metadata in models().items():
             entry = _entry(model_id, image_route, "image", "comfyui", metadata["files"], metadata["defaults"], inventory)
             entries[model_id] = {**entry, **metadata, "installed": entry["installed"]}
+    for model_id, (kind, description, defaults) in RETRIEVAL_MODELS.items():
+        files = [f"llm/retrieval/{model_id}/{name}" for name in ("model.onnx", "tokenizer.json")]
+        entries[model_id] = _entry(model_id, {"description": description}, kind, "retrieval",
+                                   files, defaults, inventory)
     audio = _audio_models()
     basalt = ROOT / os.environ.get("BASALT_CONFIG_DIR", "services/llm/basalt")
     for model_id, config in routes.items():
@@ -152,6 +160,15 @@ def _can_unload(entry):
     return entry["backend"].startswith("audiocpp-")
 
 
+def _loaded_retrieval():
+    try:
+        data = _response_json(_request("GET", "/health", base=RETRIEVAL, timeout=2))
+    except HTTPException:
+        return []
+    loaded = data.get("models")
+    return [name for name in RETRIEVAL_MODELS if name in loaded] if isinstance(loaded, list) else []
+
+
 def _gate_gpu():
     gpu = _gateway_status()["gpu"]
     if not gpu["available"]:
@@ -172,7 +189,8 @@ def model_capabilities(model_id: str):
             "defaults": entry["defaults"], "requires_reference": entry["requires_reference"],
             "supports_reference": entry.get("supports_reference", False),
             "preload": "model" if entry["backend"] == "router" else "backend",
-            "unload": "weights" if _can_unload(entry) else "backend"}
+            "unload": "unsupported" if entry["backend"] == "retrieval" else (
+                "weights" if _can_unload(entry) else "backend")}
 
 @router.get("/models/{model_id:path}")
 def model_details(model_id: str):
@@ -184,6 +202,10 @@ def load_model(model_id: str):
     entry = _model(model_id)
     if not entry["installed"]:
         raise HTTPException(409, "Model files are not installed")
+    if entry["backend"] == "retrieval":
+        if entry["id"] not in _loaded_retrieval():
+            raise HTTPException(503, "Retrieval model is not loaded")
+        return {"id": entry["id"], "state": "ready", "level": "backend"}
     if entry["latency"] == "leased":
         _gate_gpu()
     route = quote(_route(entry), safe="/")
@@ -197,6 +219,8 @@ def unload_model(model_id: str):
     entry = _model(model_id)
     canonical = entry["id"]
     backend = entry["backend"]
+    if backend == "retrieval":
+        raise HTTPException(409, "Retrieval models stay loaded in the CPU worker")
     task_path = "/v1/tasks/unload_models"
     kwargs = {"json": {"model_ids": [canonical]}, "timeout": 210.0}
     if backend == "audiocpp-cpu":
@@ -255,9 +279,15 @@ def backends():
     groups = {}
     for entry in catalog():
         groups.setdefault(entry["backend"], []).append(entry["id"])
-    return {"backends": [{"id": backend, "models": model_ids,
-                          "available": data["cpu" if backend == "audiocpp-cpu" else "gpu"]["available"]}
-                         for backend, model_ids in sorted(groups.items())]}
+    result = []
+    for backend, model_ids in sorted(groups.items()):
+        if backend == "retrieval":
+            loaded = _loaded_retrieval()
+            result.append({"id": backend, "models": model_ids, "loaded": loaded, "available": bool(loaded)})
+        else:
+            device = "cpu" if backend == "audiocpp-cpu" else "gpu"
+            result.append({"id": backend, "models": model_ids, "available": data[device]["available"]})
+    return {"backends": result}
 
 
 @router.get("/capabilities")

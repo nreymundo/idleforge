@@ -7,6 +7,14 @@ description: Use Idleforge for local chat, image generation and editing, speech,
 
 Idleforge runs inference on a single Linux workstation. Open WebUI and HEISS are clients, not prerequisites. Basalt runs language models, ComfyUI runs image graphs, and audio.cpp handles speech and sound. CPU speech and transcription can stay available while one GPU backend at a time holds a lease. Switching GPU workloads can evict a warm model, including the agent's own chat model. Group similar work rather than switching for every step.
 
+## CPU retrieval
+
+Use `read` access for `GET /v1/models?kind=embedding` and `GET /v1/models?kind=rerank`. Select entries with `installed: true`. Both POST routes require `inference` access and run without a GPU lease. Do not unload these models.
+
+- POST `/v1/embeddings` with the discovered `model`, `input` (text or a list), and `input_type` set to `passage` for documents or `query` for searches. Use the same model for both. Match normalized 384-dimensional vectors from `data[].embedding` by dot product. The caller stores and searches the index.
+- Optionally POST `/v1/rerank` with its discovered `model`, `query`, a `documents` list of candidate strings and optional `top_n`. Map `results[].index` back to the original candidates in descending `relevance_score` order.
+- Send at most 64 items per request, each nonblank and at most 8,192 characters including the query. Chunk documents to fit the 512-token input limit, including query and special tokens for reranking. A 503 can indicate missing weights.
+
 ## Connect and discover
 
 Refresh `GET /v1/models` before reusing a saved preset ID. For long prompts, check the selected preset's context limit and reserve room for output. Presets sharing weights can have different limits.

@@ -8,6 +8,7 @@ from fastapi import HTTPException, Request
 
 ROOT = Path(__file__).resolve().parents[3]
 UPSTREAM = 'http://127.0.0.1:18079'
+RETRIEVAL = 'http://127.0.0.1:18192'
 SCOPES = {'admin', 'read', 'inference', 'artifacts', 'jobs', 'models:manage'}
 
 

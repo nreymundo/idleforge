@@ -9,6 +9,23 @@ include:
   - services/common/caddy/compose.yaml
 
 services:
+  retrieval:
+    build: ./services/llm/retrieval
+    restart: unless-stopped
+    network_mode: host
+    user: "${PUID:-1000}:${PGID:-1000}"
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      RETRIEVAL_THREADS: ${RETRIEVAL_THREADS:-4}
+    volumes:
+      - ./models/llm/retrieval:/models:ro
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18192/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
   api:
     build: ./services/interfaces/api
     restart: unless-stopped

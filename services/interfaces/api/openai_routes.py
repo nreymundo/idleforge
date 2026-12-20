@@ -12,7 +12,7 @@ from httpx import AsyncClient
 import audio
 import engine
 import registry
-from common import ROOT, UPSTREAM, principal
+from common import RETRIEVAL, ROOT, UPSTREAM, principal
 from store import artifact
 
 router = APIRouter()
@@ -69,7 +69,7 @@ def _encode(wav, fmt):
     return Response(result.stdout, media_type=mime)
 
 
-async def _forward(request, *, payload=None, save_owner=None, as_json=False, encode=None):
+async def _forward(request, *, base=UPSTREAM, payload=None, save_owner=None, as_json=False, encode=None):
     headers = [(name, value) for name, value in _end_to_end(request.headers.raw) if name in _REQUEST_HEADERS]
     content = request.stream()
     if payload is not None:
@@ -78,7 +78,7 @@ async def _forward(request, *, payload=None, save_owner=None, as_json=False, enc
     if save_owner is not None:
         headers = [(name, value) for name, value in headers if name != b"accept-encoding"]
         headers.append((b"accept-encoding", b"identity"))
-    url = httpx.URL(UPSTREAM + request.url.path).copy_with(query=request.scope["query_string"])
+    url = httpx.URL(base + request.url.path).copy_with(query=request.scope["query_string"])
     client = AsyncClient(timeout=_TIMEOUT, trust_env=False)
     try:
         try:
@@ -126,9 +126,14 @@ async def _save_wav(owner, upstream, as_json):
 @router.post("/v1/chat/completions")
 @router.post("/v1/responses")
 @router.post("/v1/completions")
-@router.post("/v1/embeddings")
 async def inference(request: Request):
     return await _forward(request)
+
+
+@router.post("/v1/embeddings")
+@router.post("/v1/rerank")
+async def retrieval(request: Request):
+    return await _forward(request, base=RETRIEVAL)
 
 
 @router.post("/v1/audio/transcriptions")
