@@ -41,10 +41,8 @@ Read `README.md` for setup and `SECURITY.md` before changing networking, mounts 
 
 ## Verification and publication
 
-- NEVER commit test code. Use temporary checks to validate changes, then delete any generated test files, fixtures and validation scripts before handing off or committing.
-
-- When changing client-facing API behavior, update `docs/media-api-spec.md` and the agent skill at `docs/skills/idleforge/SKILL.md` together. Keep the skill self-contained and use discovery instead of a fixed model inventory.
-
+- Never commit test code. Validate changes with temporary checks. Delete generated tests, fixtures and validation scripts before handoff or commit.
+- For client-facing API changes, update `docs/media-api-spec.md` and `docs/skills/idleforge/SKILL.md` together. Keep the skill self-contained and use discovery instead of a fixed model inventory.
 - Run `./idleforge audit` before publication and review the staged files against `docs/publication.md`. Never force-add ignored runtime data. Preserve upstream licenses and distinguish project code from models and built images.
 - For Compose changes run `docker compose --profile '*' config -q`. CI runs static checks and Trivy, not builds or runtime tests. Test setup and restore in a fresh directory, not against live data.
 - Distinguish configuration validation, image builds, service health and actual inference in reports. When authorized, test affected modalities and GPU switching; a model listing alone does not verify inference.

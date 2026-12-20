@@ -5,6 +5,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import UUID
 
+from comfy_graph import image_graph
 import compare_flux
 import compare_qwen
 import compare_sdxl
@@ -31,12 +32,7 @@ def graph(key, prompt, seed, prefix, reference=None, *, width=1024, height=1024,
                                    width=width, height=height, steps=steps)
     if key not in LOCAL:
         raise ValueError(f'Unknown image model: {key}')
-    nodes = {}
-
-    def add(kind, **inputs):
-        node = str(len(nodes) + 1)
-        nodes[node] = {'class_type': kind, 'inputs': inputs}
-        return [node, 0]
+    add, finish = image_graph()
 
     klein = key == 'flux2-klein-4b'
     base = key == 'z-image-base'
@@ -70,9 +66,7 @@ def graph(key, prompt, seed, prefix, reference=None, *, width=1024, height=1024,
                       latent_image=latent, seed=seed, steps=steps if steps is not None else (25 if base else 9),
                       cfg=4.0 if base else 1.0, sampler_name='res_multistep' if base else 'euler',
                       scheduler='simple', denoise=1.0)
-    images = add('VAEDecode', samples=samples, vae=vae)
-    add('SaveImage', images=images, filename_prefix=prefix)
-    return nodes
+    return finish(samples, vae, prefix)
 
 
 class GatewayError(RuntimeError):

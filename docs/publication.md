@@ -8,7 +8,7 @@ git diff --cached --stat
 git diff --cached
 ```
 
-The staged scan checks the whole Git index, including previously tracked files, not unstaged edits or prior commits. Repeat after any staging change. Check your Git author email before committing; use GitHub's no-reply address for privacy. If a credential entered history, revoke it and clean the history before pushing. CI runs after upload and cannot prevent disclosure.
+Rescan after each staging change. The scan covers the entire index, not unstaged edits or prior commits. Check your author email before committing. Use GitHub's no-reply address for privacy. Revoke any committed credentials and clean history before pushing. CI runs too late to prevent disclosure.
 
 Verify rights in original contributions and upstream notices before release. Publish recipes, not built images. Test recovery from a clean checkout before announcing a release.
 

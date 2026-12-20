@@ -1,5 +1,7 @@
 """Native ComfyUI graphs for the Qwen image comparison."""
 
+from comfy_graph import image_graph
+
 MODELS = {
     "qwen-image": "Qwen-Image-2512 FP8",
     "qwen-edit": "Qwen-Image-Edit-2511 FP8 Mixed",
@@ -19,12 +21,7 @@ def graph(slug, prompt, seed, prefix, reference=None, *, width=1024, height=1024
     if not editing and reference is not None:
         raise ValueError(f"{slug} is configured for text-to-image only")
 
-    nodes = {}
-
-    def add(class_type, **inputs):
-        node_id = str(len(nodes) + 1)
-        nodes[node_id] = {"class_type": class_type, "inputs": inputs}
-        return [node_id, 0]
+    add, finish = image_graph()
 
     model = add("UNETLoader", unet_name=checkpoint, weight_dtype="default")
     model = add("ModelSamplingAuraFlow", model=model, shift=3.1)
@@ -48,6 +45,4 @@ def graph(slug, prompt, seed, prefix, reference=None, *, width=1024, height=1024
     samples = add("KSampler", model=model, positive=positive, negative=negative,
                   latent_image=latent, seed=seed, steps=(40 if editing else 50) if steps is None else steps,
                   cfg=4.0, sampler_name="euler", scheduler="simple", denoise=1.0)
-    image = add("VAEDecode", samples=samples, vae=vae)
-    add("SaveImage", images=image, filename_prefix=prefix)
-    return nodes
+    return finish(samples, vae, prefix)

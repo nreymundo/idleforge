@@ -1,3 +1,5 @@
+from comfy_graph import image_graph
+
 MODELS = {
     "flux2-klein-9b": "FLUX.2 Klein 9B (distilled)",
     "flux2-dev": "FLUX.2 Dev (FP8 mixed)",
@@ -13,12 +15,7 @@ def graph(slug, prompt, seed, prefix, reference=None, *, width=1024, height=1024
     if reference is not None:
         raise ValueError(f"{slug} is configured for text-to-image only")
     unet_name, clip_name, default_steps, guidance = _CONFIG[slug]
-    nodes = {}
-
-    def add(kind, **inputs):
-        node_id = str(len(nodes) + 1)
-        nodes[node_id] = {"class_type": kind, "inputs": inputs}
-        return [node_id, 0]
+    add, finish = image_graph()
 
     dimensions = {"width": width, "height": height}
     model = add("UNETLoader", unet_name=unet_name, weight_dtype="default")
@@ -37,6 +34,4 @@ def graph(slug, prompt, seed, prefix, reference=None, *, width=1024, height=1024
         latent_image=latent,
     )
     vae = add("VAELoader", vae_name="flux2-vae.safetensors")
-    images = add("VAEDecode", samples=samples, vae=vae)
-    add("SaveImage", images=images, filename_prefix=prefix)
-    return nodes
+    return finish(samples, vae, prefix)

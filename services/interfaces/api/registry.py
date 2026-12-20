@@ -34,11 +34,10 @@ def _router_models():
 
 def _audio_models():
     audio = {}
-    for name in ("asr", "tts"):
-        cpu = name == "asr"
-        backend = "audiocpp-cpu" if cpu else "audiocpp-gpu"
-        mounts = ({"models": "audio/stt", "kokoro": "audio/tts/Kokoro"} if cpu else
-                  {"models": "audio/tts", "music": "audio/music", "effects": "audio/effects"})
+    for name, backend, mounts in (
+        ("asr", "audiocpp-cpu", {"models": "audio/stt", "kokoro": "audio/tts/Kokoro"}),
+        ("tts", "audiocpp-gpu", {"models": "audio/tts", "music": "audio/music", "effects": "audio/effects"}),
+    ):
         for model in _json(ROOT / AUDIO_CONFIG / f"{name}.json")["models"]:
             task = model["task"]
             kind = AUDIO_GENERATION[model["family"]] if task == "gen" else AUDIO_KINDS[task]

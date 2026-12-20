@@ -75,7 +75,7 @@ Review [sources and terms](manifests/models.json) before downloading. Setup does
 
 Other categories: `visual`, `llm`. Existing files are not replaced. Restore entries marked `BACKUP REQUIRED` separately; size-only checks cannot detect corruption. Keep private graphs under `workflows/comfyui/`.
 
-`./idleforge gaming` shows host matches, configured policy, running GPU backend, gaming drain duration and ComfyUI queue counts. Host predictions can differ from the manager's settings or process visibility. Wine/Proton blocks new GPU leases (HTTP 503 `gaming_active`). Admitted responses and queued ComfyUI jobs finish before unload. CPU speech stays available. After game exit the next GPU request loads on demand. Use the router or provided UIs; GPU backends no longer listen directly on the host.
+`./idleforge gaming` shows host matches, policy, active GPU backend, drain time and ComfyUI queue counts. The manager may see different processes or use different settings. When a game blocks new leases, active responses and queued ComfyUI jobs finish before unload. CPU speech stays available. The next GPU request after exit reloads the backend. Use the router or provided UIs. GPU backends don't listen on the host.
 
 Clients can call `GET /idleforge/status` on port 8080 or the optional LAN API host. `gpu.state` is `available`, `draining`, `blocked`, or `unknown` (manager unreachable). `gpu.available` describes admission, not model readiness. `cpu.available` checks CPU speech health independently. During gaming and drain, GPU requests return HTTP 503 with `error.code: gaming_active` and `Retry-After: 30` (seconds). Model discovery stays available.
 
