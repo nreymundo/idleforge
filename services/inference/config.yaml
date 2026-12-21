@@ -1,8 +1,8 @@
 healthCheckTimeout: 180
 unloadTimeout: 30
 globalTTL: 600
-# CPU transcription can overlap GPU inference. Only one GPU backend may own a lease.
-globalConcurrencyLimit: 2
+# At least the sum of the limits that can overlap: two LLM requests and one CPU transcription. Only one GPU backend may own a lease.
+globalConcurrencyLimit: 3
 routing:
   router:
     use: group
@@ -63,9 +63,13 @@ models:
       concurrencyLimit: 1
       proxy: http://127.0.0.1:${PORT}
       checkEndpoint: /health
+    concurrencyLimit: 2
+    ttl: 1800
     cmd: python /lease.py qwen4 ${PORT}
   qwen4-long:
     <<: *basalt
+    concurrencyLimit: 2
+    ttl: 1800
     cmd: python /lease.py qwen4-long ${PORT}
   muse15:
     <<: *basalt

@@ -8,7 +8,8 @@
     "kv": "int8",
     "ple-io": "ram",
     "vision": "dynamic",
-    "max-context": 1048576
+    "max-context": 1048576,
+    "max-running": 2
   }],
   "server": {"port": 8080}
 }

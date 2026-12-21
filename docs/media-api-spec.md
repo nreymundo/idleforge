@@ -15,7 +15,7 @@ The default is a trusted single-user workstation. **Without `IDLEFORGE_API_KEYS`
 
 ## Hermes
 
-`qwen4` (`fast`) is the low-VRAM preset with a 524,288-token window. `qwen4-long` uses the same weights with a larger GPU expert cache and a 1,048,576-token window. Only `qwen4` can stay loaded without a lease during media jobs. `GET /idleforge/v1/status` reports it in `gpu.parked`, not `running`; explicit unload also releases a parked model.
+`qwen4` (`fast`) is the low-VRAM preset with a 524,288-token window. `qwen4-long` uses the same weights with a larger GPU expert cache and a 1,048,576-token window. Both presets support up to two concurrent requests and have a 30-minute idle timeout. Only `qwen4` can stay loaded without a lease during media jobs. `GET /idleforge/v1/status` reports it in `gpu.parked`, not `running`; explicit unload also releases a parked model.
 
 Set a custom OpenAI endpoint for chat with model `qwen4` or its alias `fast`. For the installed Hermes OpenAI image and speech providers, merge these fields into the corresponding private configuration sections. Set `IDLEFORGE_CLIENT_KEY` and `VOICE_TOOLS_OPENAI_KEY` in Hermes' environment; SDK clients need a nonempty value even in unkeyed mode. Do not reuse a cloud key. Set the image model selector to the custom slug `general-generation` rather than a GPT Image quality tier.
 
