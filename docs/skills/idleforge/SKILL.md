@@ -39,6 +39,8 @@ These reads do not request GPU leases. `installed` means files are present, not 
 Prefer the agent's configured Idleforge provider for ordinary chat, image or speech requests. Use direct API calls for precise controls, workflows, saved voices and durable jobs. Do not trigger both for the same request.
 
 - **Chat:** `POST /v1/chat/completions` with `model` and `messages`; use `stream:true` for SSE. `/v1/responses` depends on the backend. Stock deployments lack embeddings and audio translation.
+- **Typed decisions:** `POST /v1/decisions` with `state` and `questions` (`choice`/`noul`/`score`). Returns per-question probabilities and confidence. GPU-first with CPU fallback (`X-Idleforge-Fallback: cpu`).
+- **Fill-in-the-middle:** `POST /v1/fim` with `input_prefix` and `input_suffix`. Defaults `stream:true`, `n_predict:128` (1-4096). `prompt` aliases `input_prefix`; `max_tokens` maps to `n_predict`. GPU-first with CPU fallback.
 - **Images:** Discover `GET /v1/models?kind=image`. Select by purpose, never send a checkpoint ID. POST `/v1/images/generations` JSON or `/v1/images/edits` multipart with one `image`, `model` and `prompt`. Quality: auto/low/medium/high. Decode `data[].b64_json` to a file; never print it. Use native workflows for seed, steps, adapters, artifact URLs or queueing.
 - **Speech:** `POST /v1/audio/speech` returns audio bytes. Use `kokoro` for CPU speech when available. Choose WAV or PCM for streaming. For a persistent result use `save:true` and `response_format:json`, then read `artifact.id`.
 - **Transcription:** send multipart `file` and `model` to `/v1/audio/transcriptions`. For timestamp alignment with known text use native `POST audio/alignments` with WAV `file` and `text`.
@@ -94,7 +96,7 @@ Use a job for slow generations or when the client may time out. Submit once. Ove
 
 Inference starts backends on demand. Only warm or release one when requested: POST `models/{id}/load` or `models/{id}/unload` with `{}`. Image and audio warmup may only start the backend. Image unload drains shared ComfyUI; `draining` is not yet unloaded. Never force unload, restart services, bypass the manager or disable gaming protection as a retry strategy.
 
-`GET status` may report an idle model in `gpu.parked` outside `running`. It consumes VRAM but cannot execute until it reacquires the lease. Explicit unload by that ID also releases parked weights.
+`GET status` lists idle models in `gpu.parked_models` outside `running` and retains `gpu.parked` for Qwen4. They consume VRAM until unloaded and must reacquire the lease to execute. `gpu.available` reflects policy only (false during gaming/draining); `gpu.busy` is true during active requests and ComfyUI leases.
 
 - `401/403`: check the configured identity and required scopes. Submission needs `jobs` and `inference`; downloads need `artifacts`; lifecycle needs `models:manage`.
 - `409/429`: inspect the error and queue; distinguish conflicting names or missing weights from temporary contention. Respect `Retry-After`.

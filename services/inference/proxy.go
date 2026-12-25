@@ -25,9 +25,12 @@ func serve(lease *os.File, target string, transport http.RoundTripper, listeners
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	var release atomic.Bool
+	model := os.Getenv("LEASE_MODEL")
+	var last atomic.Int64
+	last.Store(time.Now().UnixNano())
 	// A release request closes admission exactly like the manager's drain byte.
 	// The model-specific socket lives only in the router container's /tmp.
-	if model := os.Getenv("LEASE_MODEL"); model != "" {
+	if model != "" {
 		path := "/tmp/release-" + model
 		os.Remove(path)
 		control, err := net.Listen("unix", path)
@@ -51,6 +54,19 @@ func serve(lease *os.File, target string, transport http.RoundTripper, listeners
 			defer context.AfterFunc(ctx, cancel)()
 			r = r.WithContext(feed)
 		}
+		// Probes and feeds are GETs; workload requests hold a shared lock on the
+		// busy file through the response and count towards the idle clock. The
+		// file stays present so locks and probes always share one inode.
+		if model != "" && r.Method != http.MethodGet && r.Method != http.MethodHead {
+			if f, err := os.OpenFile("/tmp/busy", os.O_CREATE|os.O_RDWR, 0o666); err == nil {
+				if syscall.Flock(int(f.Fd()), syscall.LOCK_SH) == nil {
+					defer f.Close()
+				} else {
+					f.Close()
+				}
+			}
+			defer func() { last.Store(time.Now().UnixNano()) }()
+		}
 		proxy.ServeHTTP(w, r)
 	})}
 	for _, listener := range listeners {
@@ -71,8 +87,12 @@ func serve(lease *os.File, target string, transport http.RoundTripper, listeners
 	if err := server.Shutdown(context.Background()); err != nil {
 		log.Print(err)
 	}
-	if os.Getenv("LEASE_MODEL") == "qwen4" && !release.Load() {
-		lease.Write([]byte("P"))
+	switch model {
+	case "qwen4", "d3-nano", "qwen25-coder-fim":
+		if !release.Load() {
+			// Park with the idle seconds since the last completed request.
+			lease.Write([]byte("P" + strconv.Itoa(int(time.Since(time.Unix(0, last.Load())).Seconds()))))
+		}
 	}
 	lease.Close()
 }
@@ -91,7 +111,7 @@ func main() {
 		// HEISS reads metadata and opens progress sockets without waking a model.
 		ports = append(ports, "18188")
 	}
-	if os.Args[3] == "18081" {
+	if os.Args[3] == "18081" && !typedModels[os.Getenv("LEASE_MODEL")] {
 		// Basalt UI access must not wake or switch models.
 		ports = append(ports, "18082")
 	}

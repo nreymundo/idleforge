@@ -1,11 +1,12 @@
 """OpenAI-compatible requests routed through the inference policy gateway."""
 
+import json
 import subprocess
 from uuid import uuid4
 
 import anyio
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Response
 from httpx import AsyncClient
 
@@ -69,7 +70,7 @@ def _encode(wav, fmt):
     return Response(result.stdout, media_type=mime)
 
 
-async def _forward(request, *, base=UPSTREAM, payload=None, save_owner=None, as_json=False, encode=None):
+async def _forward(request, *, base=UPSTREAM, path=None, payload=None, save_owner=None, as_json=False, encode=None):
     headers = [(name, value) for name, value in _end_to_end(request.headers.raw) if name in _REQUEST_HEADERS]
     content = request.stream()
     if payload is not None:
@@ -78,7 +79,7 @@ async def _forward(request, *, base=UPSTREAM, payload=None, save_owner=None, as_
     if save_owner is not None:
         headers = [(name, value) for name, value in headers if name != b"accept-encoding"]
         headers.append((b"accept-encoding", b"identity"))
-    url = httpx.URL(base + request.url.path).copy_with(query=request.scope["query_string"])
+    url = httpx.URL(base + (path or request.url.path)).copy_with(query=request.scope["query_string"])
     client = AsyncClient(timeout=_TIMEOUT, trust_env=False)
     try:
         try:
@@ -179,6 +180,88 @@ async def speech(request: Request):
     payload = await anyio.to_thread.run_sync(audio.resolve_speech_voice, owner, payload)
     return await _forward(request, payload=payload, save_owner=owner if save else None,
                           as_json=output_format == "json", encode=encode)
+
+
+_TYPED = {
+    "decisions": ("d3-nano", "/v1/systemone", 18085,
+                  {"state", "questions", "images", "videos", "model"}, ("d3-nano", "decide")),
+    "fim": ("qwen25-coder-fim", "/infill", 18086,
+            {"input_prefix", "input_suffix", "input_extra", "prompt", "stream", "max_tokens",
+             "n_predict", "stop", "temperature", "top_p", "top_k", "min_p", "repeat_penalty", "model"},
+            ("qwen25-coder-fim", "autocomplete")),
+}
+
+
+async def _typed(request: Request, payload: dict, kind: str):
+    model, path, port, fields, aliases = _TYPED[kind]
+    if set(payload) - fields:
+        raise HTTPException(422, "Unknown fields")
+    m = payload.pop("model", None)
+    if m is not None and m not in aliases:
+        raise HTTPException(422, "Invalid model")
+    if kind == "fim":
+        if "prompt" in payload and "input_prefix" not in payload:
+            payload["input_prefix"] = payload.pop("prompt")
+        if "max_tokens" in payload:
+            payload["n_predict"] = payload.pop("max_tokens")
+        payload.setdefault("input_suffix", "")
+        payload.setdefault("stream", True)
+        n = payload.setdefault("n_predict", 128)
+        if (not all(isinstance(payload.get(f), str) for f in ("input_prefix", "input_suffix"))
+                or ("prompt" in payload and not isinstance(payload["prompt"], str))):
+            raise HTTPException(422, "Text fields must be strings")
+        if not isinstance(payload["stream"], bool):
+            raise HTTPException(422, "stream must be a boolean")
+        extra = payload.get("input_extra", [])
+        if not isinstance(extra, list) or any(
+                not isinstance(e, dict) or not all(isinstance(e.get(k), str) for k in ("filename", "text"))
+                for e in extra):
+            raise HTTPException(422, "input_extra must be [{filename, text}]")
+        if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= 4096:
+            raise HTTPException(422, "n_predict must be 1..4096")
+        if sum(len(payload.get(f) or "") for f in ("input_prefix", "input_suffix", "prompt")) + sum(
+                len(e["text"]) for e in extra) > 1_000_000:
+            raise HTTPException(422, "Input too large")
+    else:
+        questions = payload.get("questions")
+        if not isinstance(questions, dict) or not questions:
+            raise HTTPException(422, "questions must be a non-empty object")
+        for f in ("images", "videos"):
+            media = payload.get(f) or []
+            if not isinstance(media, list) or len(media) > 4 or any(
+                    not isinstance(i, str) or not i.startswith("data:") or len(i) > 11_000_000
+                    for i in media):
+                raise HTTPException(422, f"{f}: max 4 inline data URLs, 8MB each")
+        if len(json.dumps({k: v for k, v in payload.items() if k not in ("images", "videos")})) > 1_000_000:
+            raise HTTPException(422, "Input too large")
+    try:
+        g = (await anyio.to_thread.run_sync(registry._gateway_status))["gpu"]
+        if g["available"] and not g.get("busy"):
+            with anyio.fail_after(30):
+                r = await _forward(request, path=f"/upstream/{model}{path}", payload=payload)
+            if r.status_code < 400 or (r.status_code < 500 and r.status_code not in (409, 429)):
+                return r
+            await _close(r.client, r.upstream)
+    except TimeoutError:
+        pass
+    except HTTPException as e:
+        if e.status_code not in (502, 503, 504):
+            raise
+    if payload.get("images") or payload.get("videos"):
+        raise HTTPException(502, "GPU unavailable for media")
+    r = await _forward(request, base=f"http://127.0.0.1:{port}", path=f"/upstream/cpu{path}", payload=payload)
+    r.raw_headers.append((b"x-idleforge-fallback", b"cpu"))
+    return r
+
+
+@router.post("/v1/decisions")
+async def decisions(request: Request, payload: dict = Body(...)):
+    return await _typed(request, payload, "decisions")
+
+
+@router.post("/v1/fim")
+async def fim(request: Request, payload: dict = Body(...)):
+    return await _typed(request, payload, "fim")
 
 
 def _public_models(kind):

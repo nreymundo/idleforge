@@ -31,6 +31,8 @@ nvidia-smi --query-gpu=name,compute_cap --format=csv
 
 The CPU retrieval service keeps multilingual embeddings and reranking available without a GPU lease. The `llm` inventory includes both INT8 models and their tokenizers. After installing those files, restart `retrieval` if it was already running. A healthy service can have missing weights. Check `GET /idleforge/v1/backends` for loaded models. Set `RETRIEVAL_THREADS` in `.env` to change the four-thread default. The worker processes one request at a time.
 
+Two assist models share the GPU lease with Qwen4: `d3-nano` (typed decisions, alias `decide`) and `qwen25-coder-fim` (code fill-in-middle, alias `autocomplete`). Both fall back to CPU-only llama-swap instances on ports 18085/18086 when the GPU is busy, gaming, or low on VRAM. The CPU workers (`d3-cpu`, `fim-cpu`) start by default and lazy-load models on first request.
+
 Setup doesn't download weights. Check [licenses and file sizes](manifests/models.json) first. For a dedicated `models/` disk, set `REQUIRE_MODEL_MOUNT=1` before downloading.
 
 ```sh

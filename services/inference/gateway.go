@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -31,6 +32,18 @@ func policy() string {
 	return string(state)
 }
 
+// In-flight requests hold shared locks on /tmp/busy; an exclusive probe
+// conflicts with any of them. The file stays present so every lock and probe
+// refers to the same inode, and the kernel releases locks on any exit.
+func gpuBusy() bool {
+	f, err := os.OpenFile("/tmp/busy", os.O_CREATE|os.O_RDWR, 0o666)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	return syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil
+}
+
 func status(w http.ResponseWriter, state string) {
 	cpu := false
 	client := http.Client{Timeout: time.Second}
@@ -39,9 +52,23 @@ func status(w http.ResponseWriter, state string) {
 		resp.Body.Close()
 	}
 	gaming := state == "blocked" || state == "draining"
-	gpu := map[string]any{"available": state == "available", "state": state}
-	if _, err := os.Stat("/control/parked-qwen4"); err == nil && state != "unknown" {
-		gpu["parked"] = "qwen4"
+	// In-flight requests hold shared locks; the manager marks lease startup and
+	// Comfy leases. Busy is reported separately from availability.
+	busy := gpuBusy()
+	if _, err := os.Stat("/control/leased"); err == nil {
+		busy = true
+	}
+	gpu := map[string]any{"available": state == "available", "busy": busy, "state": state}
+	if state != "unknown" {
+		markers, _ := filepath.Glob("/control/parked-*")
+		parked := make([]string, 0, len(markers))
+		for _, marker := range markers {
+			parked = append(parked, strings.TrimPrefix(filepath.Base(marker), "parked-"))
+		}
+		gpu["parked_models"] = parked
+		if _, err := os.Stat("/control/parked-qwen4"); err == nil {
+			gpu["parked"] = "qwen4"
+		}
 	}
 	if gaming {
 		gpu["reason"] = "gaming_active"
@@ -67,6 +94,9 @@ func cpuSpeech(r *http.Request) bool {
 	return err != nil || payload.Model == "kokoro"
 }
 
+// Typed models never open the Basalt UI listener on 18082.
+var typedModels = map[string]bool{"d3-nano": true, "decide": true, "qwen25-coder-fim": true, "autocomplete": true}
+
 func gateway(next http.Handler, readPolicy func() string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
@@ -81,7 +111,7 @@ func gateway(next http.Handler, readPolicy func() string) http.Handler {
 		}
 		gpu := path == "/comfyui" || strings.HasPrefix(path, "/comfyui/") ||
 			path == "/audiocpp" || strings.HasPrefix(path, "/audiocpp/") ||
-			strings.HasPrefix(path, "/audioapi/") ||
+			strings.HasPrefix(path, "/audioapi/") || typedPath(path) ||
 			(r.Method == "POST" && strings.HasPrefix(path, "/v1/") &&
 				path != "/v1/audio/transcriptions" && path != "/v1/audio/translations" &&
 				path != "/v1/audio/alignments" && path != "/v1/audio/align")
@@ -102,9 +132,22 @@ func gateway(next http.Handler, readPolicy func() string) http.Handler {
 
 // Keep UI sockets on their original path. API inference re-enters the policy
 // handler on the internal listener, never the public dispatch loop.
+// typedPath reports whether the first segment, after an optional /upstream/
+// prefix, names a typed model; the raw FIM endpoint stays protected too.
+func typedPath(p string) bool {
+	seg := strings.TrimPrefix(p, "/")
+	seg = strings.TrimPrefix(seg, "upstream/")
+	first, _, _ := strings.Cut(seg, "/")
+	return typedModels[first] || first == "infill"
+}
+
 func dispatch(api, legacy http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
+		if typedPath(p) {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
 		if strings.HasPrefix(p, "/v1/") || strings.HasPrefix(p, "/idleforge/v1/") ||
 			p == "/docs" || p == "/openapi.json" {
 			api.ServeHTTP(w, r)
@@ -138,8 +181,8 @@ func runGateway() {
 			return
 		}
 		conn, err := net.DialTimeout("unix", "/tmp/release-"+model, time.Second)
-		if err != nil && model == "qwen4" {
-			conn, err = net.DialTimeout("unix", "/control/evict-qwen4", time.Second)
+		if err != nil {
+			conn, err = net.DialTimeout("unix", "/control/evict-"+model, time.Second)
 		}
 		if err != nil {
 			w.WriteHeader(http.StatusConflict)

@@ -133,7 +133,10 @@ def manifests():
         raise ValueError("routing must swap GPU leases and keep CPU models available")
     if set(gpu + cpu) != set(routes) or len(gpu + cpu) != len(routes):
         raise ValueError("each route must belong to exactly one CPU or GPU group")
-    if not (configs.keys() | {"comfyui_auto", "audiocpp_auto"}) <= set(gpu):
+    if not (
+        configs.keys()
+        | {"comfyui_auto", "audiocpp_auto", "d3-nano", "qwen25-coder-fim"}
+    ) <= set(gpu):
         raise ValueError("all manager backends must have GPU routes")
     names = set(routes)
     for name, route in routes.items():
@@ -147,7 +150,10 @@ def manifests():
         cmd = route["cmd"].split()
         if name in gpu:
             backend = (
-                name if name in configs or name == "comfyui_auto" else "audiocpp_auto"
+                name
+                if name in configs
+                or name in {"comfyui_auto", "d3-nano", "qwen25-coder-fim"}
+                else "audiocpp_auto"
             )
             if cmd != ["python", "/lease.py", backend, "${PORT}"]:
                 raise ValueError(f"{name}: expected a GPU lease for {backend}")

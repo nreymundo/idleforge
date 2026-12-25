@@ -1,0 +1,30 @@
+services:
+  d3-cpu:
+    build:
+      context: ./d3
+      target: cpu
+    image: idleforge-d3-cpu
+    restart: unless-stopped
+    network_mode: host
+    user: "${PUID:-1000}:${PGID:-1000}"
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    environment: {HOME: /tmp}
+    volumes:
+      - ../../../models/llm/transformers/d3-nano:/models:ro
+      - ./d3-swap.yaml:/swap.yaml:ro
+  fim-cpu:
+    build:
+      context: ./fim
+      target: cpu
+    image: idleforge-llama-cpp-cpu
+    restart: unless-stopped
+    network_mode: host
+    user: "${PUID:-1000}:${PGID:-1000}"
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - ../../../models/llm/gguf/Qwen:/models:ro
+      - ./fim-swap.yaml:/swap.yaml:ro

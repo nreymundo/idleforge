@@ -1,0 +1,9 @@
+healthCheckTimeout: 120
+startPort: 18286
+models:
+  cpu:
+    cmd: /app/llama-server --model /models/Qwen2.5-Coder-1.5B.Q8_0.gguf --host 127.0.0.1 --port ${PORT} --n-gpu-layers 0 --ctx-size 32768 --parallel 1
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    ttl: 1800
+    concurrencyLimit: 1

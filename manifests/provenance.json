@@ -26,7 +26,11 @@
     {"name": "sherpa-onnx", "reference": "v1.13.8", "license": "Apache-2.0", "evidence": "https://github.com/k2-fsa/sherpa-onnx/blob/v1.13.8/LICENSE", "used_by": "services/audio/alignment/Dockerfile"},
     {"name": "Demucs", "reference": "v4.1.0", "license": "MIT", "evidence": "https://github.com/adefossez/demucs/blob/v4.1.0/LICENSE", "used_by": "services/audio/restoration/Dockerfile"},
     {"name": "Silero VAD", "reference": "v5.1.2", "license": "MIT", "evidence": "https://github.com/snakers4/silero-vad/blob/v5.1.2/LICENSE", "used_by": "services/audio/restoration/Dockerfile"},
-    {"name": "DeepFilterNet", "reference": "v0.5.6", "license": "Apache-2.0 OR MIT", "evidence": "https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/LICENSE", "used_by": "services/audio/restoration/Dockerfile"}
+    {"name": "DeepFilterNet", "reference": "v0.5.6", "license": "Apache-2.0 OR MIT", "evidence": "https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/LICENSE", "used_by": "services/audio/restoration/Dockerfile"},
+    {"name": "PyTorch", "reference": "2.9.1", "license": "BSD-3-Clause", "evidence": "https://github.com/pytorch/pytorch/blob/v2.9.1/LICENSE", "used_by": "services/llm/assist/d3/Dockerfile"},
+    {"name": "transformers", "reference": "5.17.0", "license": "Apache-2.0", "evidence": "https://github.com/huggingface/transformers/blob/v5.17.0/LICENSE", "used_by": "services/llm/assist/d3/Dockerfile"},
+    {"name": "flash-linear-attention", "reference": "0.5.2", "license": "Apache-2.0", "evidence": "https://github.com/fla-org/flash-linear-attention/blob/v0.5.2/LICENSE", "used_by": "services/llm/assist/d3/Dockerfile"},
+    {"name": "llama.cpp", "reference": "b10103", "license": "MIT", "evidence": "https://github.com/ggml-org/llama.cpp/blob/master/LICENSE", "used_by": "services/llm/assist/fim/Dockerfile"}
   ],
   "patches": [
     {

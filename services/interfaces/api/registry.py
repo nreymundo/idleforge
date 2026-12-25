@@ -19,6 +19,8 @@ AUDIO_CONFIG = "services/audio/audiocpp"
 AUDIO_KINDS = {"tts": "speech", "asr": "transcription", "align": "alignment"}
 AUDIO_GENERATION = {"ace_step": "music", "stable_audio": "sfx"}
 BASALT_FILES = {"qwen4": "config.json"}
+TYPED = {"d3-nano": ("decisions", "llm/transformers/d3-nano/"),
+         "qwen25-coder-fim": ("fim", "llm/gguf/Qwen/Qwen2.5-Coder-1.5B")}
 RETRIEVAL_MODELS = {
     "embed": ("embedding", "Multilingual E5 Small", {"dimensions": 384, "input_type": "query"}),
     "rerank": ("rerank", "Multilingual MiniLM L12", {"return_documents": False}),
@@ -102,6 +104,10 @@ def catalog() -> list[dict]:
         if model_id in audio:
             kind, backend, filename, defaults = audio[model_id]
             files = [filename]
+        elif model_id in TYPED:
+            kind, prefix = TYPED[model_id]
+            backend, defaults = "router", {}
+            files = [p for p in inventory if p.startswith(prefix)]
         else:
             kind, backend, defaults = "llm", "router", {}
             settings = basalt / BASALT_FILES.get(model_id, f"{model_id}.json")
@@ -230,8 +236,12 @@ def unload_model(model_id: str):
         if not _can_unload(entry):
             # Drain the lease proxy, never call llama-swap's destructive unload.
             route = _route(entry)
+            gpu = _gateway_status()["gpu"]
+            parked = set(gpu.get("parked_models") or [])
+            if gpu.get("parked"):
+                parked.add(gpu["parked"])
             if route not in running:
-                if route != "qwen4" or route != _gateway_status()["gpu"].get("parked"):
+                if route not in parked:
                     return {"id": canonical, "state": "unloaded"}
             elif running[route] != "ready":
                 raise HTTPException(409, "Backend is not ready to drain")

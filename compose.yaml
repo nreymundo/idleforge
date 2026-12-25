@@ -1,5 +1,6 @@
 include:
   - services/llm/open-webui/compose.yaml
+  - services/llm/assist/compose.yaml
   - services/visual/heiss/compose.yaml
   - services/audio/audiocpp/compose.yaml
   - services/audio/restoration/compose.yaml
@@ -71,6 +72,9 @@ services:
       PAUSE_FOR_GAMES: ${PAUSE_FOR_GAMES:-1}
       QWEN_AUDIO_FREE_MIB: ${QWEN_AUDIO_FREE_MIB:-16384}
       QWEN_COMFY_FREE_MIB: ${QWEN_COMFY_FREE_MIB:-24576}
+      QWEN_D3_FREE_MIB: ${QWEN_D3_FREE_MIB:-8192}
+      QWEN_FIM_FREE_MIB: ${QWEN_FIM_FREE_MIB:-4096}
+      QWEN_QWEN4_FREE_MIB: ${QWEN_QWEN4_FREE_MIB:-12288}
       BASALT_CONFIG_DIR: ${BASALT_CONFIG_DIR:-services/llm/basalt}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

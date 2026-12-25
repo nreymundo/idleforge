@@ -11,7 +11,7 @@ routing:
         gpu:
           swap: true
           exclusive: false
-          members: [comfyui_auto, qwen4, qwen4-long, deepseek41, muse15, mistral5, audiocpp_auto, fish-s2, index-tts, breeze-tts, ace-step, stable-sfx]
+          members: [comfyui_auto, qwen4, qwen4-long, deepseek41, muse15, mistral5, audiocpp_auto, fish-s2, index-tts, breeze-tts, ace-step, stable-sfx, d3-nano, qwen25-coder-fim]
         cpu:
           swap: false
           exclusive: false
@@ -80,3 +80,16 @@ models:
   deepseek41:
     <<: *basalt
     cmd: python /lease.py deepseek41 ${PORT}
+  # Fallback-eligible typed models: GPU-first; CPU instances take over when the
+  # lease is refused. ttl matches the manager's park deadline (PARK_TTL).
+  d3-nano: &typed
+    aliases: [decide]
+    cmd: python /lease.py d3-nano ${PORT}
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    concurrencyLimit: 1
+    ttl: 1800
+  qwen25-coder-fim:
+    <<: *typed
+    aliases: [autocomplete]
+    cmd: python /lease.py qwen25-coder-fim ${PORT}

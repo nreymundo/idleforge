@@ -16,4 +16,6 @@ The ComfyUI image includes [comfyui_controlnet_aux](https://github.com/Fannovel1
 
 The unmodified Open WebUI image is subject to the [Open WebUI License](https://github.com/open-webui/open-webui/blob/v0.14.3/LICENSE), including its branding requirements.
 
+The assist images bundle PyTorch (BSD-3-Clause), transformers and flash-linear-attention (Apache-2.0), and llama.cpp (MIT). The d3-nano and Qwen2.5-Coder model weights are Apache-2.0; see the [model inventory](manifests/models.json).
+
 The recipes build software locally. Before distributing images, review all included layers, bundled workflows, binaries and weights. In particular, comply with ComfyUI's GPL notice and corresponding-source requirements. Model references in the [inventory](manifests/models.json) do not grant rights to use or redistribute weights. Private workflow exports are excluded.

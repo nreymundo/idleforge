@@ -12,9 +12,10 @@ import sys
 ROOT = Path(__file__).resolve().parent
 COMPOSE = ['docker', 'compose']
 ALL = COMPOSE + ['--profile', '*']
-BACKENDS = {'comfyui': 'visual/comfyui', 'basalt': 'llm/basalt'}
+BACKENDS = {'comfyui': 'visual/comfyui', 'basalt': 'llm/basalt',
+            'd3': 'llm/assist/d3', 'llama-cpp': 'llm/assist/fim'}
 DIRS = '''models/audio/tts/Kokoro models/audio/stt models/audio/diarization models/audio/music
-models/audio/effects models/visual models/visual/controlnet models/visual/embeddings models/visual/annotators models/llm/basalt models/llm/retrieval data/audio/voices data/comfyui/default/workflows
+models/audio/effects models/visual models/visual/controlnet models/visual/embeddings models/visual/annotators models/llm/basalt models/llm/retrieval models/llm/transformers/d3-nano models/llm/gguf/Qwen data/audio/voices data/comfyui/default/workflows
 workflows/comfyui data/heiss data/caddy/config data/caddy/data cache/comfyui/temp cache/heiss
 data/open-webui cache/open-webui data/api
 inputs/images inputs/audio inputs/video inputs/documents outputs/images outputs/audio outputs/video
@@ -191,7 +192,7 @@ def main():
         if args != ['--force']:
             parser.error('Use unload --force to cancel running and queued GPU work')
         lease = run('docker', 'ps', '-q', '--filter', 'label=local.ai.lease',
-                    '--filter', 'name=^/idleforge-inference(-qwen4)?$', capture=True).split()
+                    '--filter', 'name=^/idleforge-inference(-qwen4|-d3-nano|-qwen25-coder-fim)?$', capture=True).split()
         if lease:
             run('docker', 'kill', *lease)
         else:
@@ -212,7 +213,7 @@ def main():
         if not Path('.env').is_file():
             parser.error('Run ./idleforge setup first')
         enabled = setting('COMPOSE_PROFILES').split(',')
-        services = ['manager', 'llama-swap', 'api', 'heiss', 'open-webui', 'transcription', 'retrieval']
+        services = ['manager', 'llama-swap', 'api', 'heiss', 'open-webui', 'transcription', 'retrieval', 'd3-cpu', 'fim-cpu']
         if 'lan' in enabled or '*' in enabled:
             if not Path('services/common/caddy/.env').is_file():
                 parser.error('Create services/common/caddy/.env before enabling LAN')

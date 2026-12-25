@@ -1,0 +1,9 @@
+healthCheckTimeout: 120
+startPort: 18285
+models:
+  cpu:
+    cmd: python /models/d3_server.py --model /models --host 127.0.0.1 --port ${PORT} --name d3-nano --no-warmup --verify fast --device cpu
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    ttl: 1800
+    concurrencyLimit: 1
